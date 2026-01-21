@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Time Rings</title>
+<style>
+  body {
+    margin: 0;
+    background: #0b1e3b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    color: white;
+    font-family: system-ui, sans-serif;
+  }
+  canvas { cursor: pointer; }
+  .hint {
+    position: fixed;
+    bottom: 16px;
+    opacity: 0.45;
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="clock" width="640" height="640"></canvas>
+<div class="hint">Hover rings • Click markers</div>
+
+<script>
+const canvas = document.getElementById("clock");
+const ctx = canvas.getContext("2d");
+
+const cx = canvas.width / 2;
+const cy = canvas.height / 2;
+
+const rings = [
+  { name: "Year",  r: 270, w: 18, active: "#6b8fa3" },
+  { name: "Month", r: 225, w: 18, active: "#8f6b83" },
+  { name: "Week",  r: 180, w: 18, active: "#9a8f6b" },
+  { name: "Day",   r: 135, w: 18, active: "#6b9a82" }
+];
+
+const idleRingColor = "rgba(255,255,255,0.12)";
+let hoveredRing = null;
+let selectedEvent = null;
+
+/* ------------------ EVENTS ------------------ */
+
+const events = [
+  { label:"🎂 Birthday — Apr 1", ring:"Year",  start:(31+28+31)/365 },
+
+  { label:"🏠 Pay rent — Jan 31", ring:"Month", start:30/31 },
+
+  { label:"🎲 Board games — Fri 5–8pm", ring:"Week",
+    start:(4 + 17/24)/7, end:(4 + 20/24)/7 },
+
+  { label:"📞 Call mom — 6:30–7:00pm", ring:"Day",
+    start:18.5/24, end:19/24 }
+];
+
+/* ------------------ DRAW HELPERS ------------------ */
+
+function arc(radius, thickness, a0, a1, color, glow=false){
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, a0, a1);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = thickness;
+  ctx.lineCap = "round";
+  if(glow){ ctx.shadowColor=color; ctx.shadowBlur=10; }
+  else ctx.shadowBlur=0;
+  ctx.stroke();
+  ctx.shadowBlur=0;
+}
+
+function polarArc(radius, thickness, progress, color, glow=false){
+  arc(radius, thickness, -Math.PI/2, -Math.PI/2 + progress*2*Math.PI, color, glow);
+}
+
+function drawBackground(){
+  ctx.strokeStyle = "rgba(255,255,255,0.05)";
+  ctx.lineWidth = 18;
+  rings.forEach(r=>{
+    ctx.beginPath();
+    ctx.arc(cx, cy, r.r, 0, Math.PI*2);
+    ctx.stroke();
+  });
+}
+
+function drawEvents(){
+  events.forEach(ev=>{
+    const ring=rings.find(r=>r.name===ev.ring);
+    const a0=-Math.PI/2+ev.start*2*Math.PI;
+
+    if(ev.end){
+      const a1=-Math.PI/2+ev.end*2*Math.PI;
+      arc(ring.r, 6, a0, a1, "rgba(255,255,255,0.45)");
+    }
+
+    const x=cx+Math.cos(a0)*ring.r;
+    const y=cy+Math.sin(a0)*ring.r;
+
+    ctx.beginPath();
+    ctx.arc(x,y,5,0,Math.PI*2);
+    ctx.fillStyle = selectedEvent===ev ? "#ffffff" : "rgba(255,255,255,0.35)";
+    ctx.fill();
+
+    ev._x=x; ev._y=y;
+  });
+}
+
+function drawEventPanel(){
+  if(!selectedEvent) return;
+
+  ctx.fillStyle="rgba(0,0,0,0.55)";
+  ctx.fillRect(cx-170, cy-140, 340, 72);
+
+  ctx.textAlign="center";
+  ctx.fillStyle="white";
+  ctx.font="18px system-ui";
+  ctx.fillText(selectedEvent.label, cx, cy-108);
+
+  ctx.font="14px system-ui";
+  ctx.fillStyle="rgba(255,255,255,0.75)";
+  ctx.fillText(selectedEvent.ring + " event", cx, cy-86);
+}
+
+function drawRingEvents(ringName){
+  const list = events.filter(e=>e.ring===ringName);
+  ctx.font="14px system-ui";
+  ctx.textAlign="center";
+  ctx.fillStyle="rgba(255,255,255,0.7)";
+  list.forEach((ev,i)=>{
+    ctx.fillText(ev.label, cx, cy+58 + i*18);
+  });
+}
+
+/* ------------------ TIME ------------------ */
+
+function daysInMonth(y,m){ return new Date(y,m+1,0).getDate(); }
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  drawBackground();
+
+  const now=new Date();
+  const yearP=(now-new Date(now.getFullYear(),0,1))/(new Date(now.getFullYear()+1,0,1)-new Date(now.getFullYear(),0,1));
+  const monthP=((now.getDate()-1)+now.getHours()/24)/daysInMonth(now.getFullYear(),now.getMonth());
+  const d=(now.getDay()+6)%7;
+  const weekP=(d+now.getHours()/24+now.getMinutes()/1440)/7;
+  const dayP=(now.getHours()+now.getMinutes()/60)/24;
+
+  [yearP,monthP,weekP,dayP].forEach((p,i)=>{
+    polarArc(
+      rings[i].r,
+      rings[i].w,
+      p,
+      hoveredRing===i ? rings[i].active : idleRingColor,
+      hoveredRing===i
+    );
+  });
+
+  drawEvents();
+
+  ctx.fillStyle="rgba(255,255,255,0.85)";
+  ctx.font="34px system-ui";
+  ctx.textAlign="center";
+  ctx.fillText(
+    now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}),
+    cx, cy+12
+  );
+
+  ctx.font="14px system-ui";
+  ctx.fillStyle="rgba(255,255,255,0.45)";
+  ctx.fillText(now.toDateString(), cx, cy+38);
+
+  if(hoveredRing!==null){
+    ctx.fillStyle="white";
+    ctx.font="20px system-ui";
+    ctx.fillText(rings[hoveredRing].name.toUpperCase(), cx, cy-46);
+    drawRingEvents(rings[hoveredRing].name);
+  }
+
+  drawEventPanel();
+}
+
+/* ------------------ INTERACTION ------------------ */
+
+canvas.addEventListener("mousemove",e=>{
+  const r=canvas.getBoundingClientRect();
+  const mx=e.clientX-r.left, my=e.clientY-r.top;
+  hoveredRing=null;
+  const dx=mx-cx, dy=my-cy;
+  const dist=Math.sqrt(dx*dx+dy*dy);
+  rings.forEach((ring,i)=>{
+    if(dist>ring.r-ring.w/2 && dist<ring.r+ring.w/2) hoveredRing=i;
+  });
+});
+
+canvas.addEventListener("mouseleave",()=>hoveredRing=null);
+
+canvas.addEventListener("click",e=>{
+  const r=canvas.getBoundingClientRect();
+  const mx=e.clientX-r.left, my=e.clientY-r.top;
+  selectedEvent=null;
+  events.forEach(ev=>{
+    const dx=mx-ev._x, dy=my-ev._y;
+    if(Math.sqrt(dx*dx+dy*dy)<9) selectedEvent=ev;
+  });
+});
+
+setInterval(draw,1000);
+draw();
+</script>
+
+</body>
+</html>
