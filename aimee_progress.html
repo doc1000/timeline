@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Progress Header Mockup</title>
+<style>
+  html, body {
+    margin: 0;
+    background: #f8f6f5;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  #header {
+    position: relative;
+    width: 100%;
+    max-width: 900px;
+    height: 140px;
+    margin: 40px auto 20px auto;
+    border-radius: 18px;
+    overflow: hidden;
+    background: white;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+  }
+
+  /* Diffusion field */
+  #diffusion {
+    position: absolute;
+    inset: -25%;
+    filter: blur(34px);
+    transform: translateY(100%);
+  }
+
+  /* Organic grain */
+  #grain {
+    position: absolute;
+    inset: 0;
+    background-image: url("data:image/svg+xml;utf8,\
+<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'>\
+<filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter>\
+<rect width='120' height='120' filter='url(%23n)' opacity='0.04'/>\
+</svg>");
+    mix-blend-mode: multiply;
+    pointer-events: none;
+  }
+
+  #logoWrap {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 5;
+  }
+
+  #logoGroup {
+    position: relative;
+    display: inline-block;
+    padding: 20px 34px; /* wider glass */
+  }
+
+  /* Glass / halo */
+  #halo {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: radial-gradient(circle,
+      rgba(255,255,255,0.95),
+      rgba(255,255,255,0.65) 55%,
+      rgba(255,255,255,0.25) 68%,
+      transparent 78%
+    );
+    filter: blur(16px);
+    box-shadow:
+      0 0 34px rgba(255,255,255,0.55),
+      inset 0 0 22px rgba(255,255,255,0.55);
+    z-index: 0;
+  }
+
+  #logo {
+    position: relative;
+    font-size: 56px;
+    letter-spacing: 0.5px;
+    color: #1b0b12;
+    font-family: Georgia, "Times New Roman", serif;
+    z-index: 1;
+    text-shadow:
+      0 1px 0 rgba(255,255,255,0.35),
+      0 0 12px rgba(255,255,255,0.5),
+      0 0 30px rgba(255,255,255,0.4);
+  }
+
+  #controls {
+    max-width: 900px;
+    margin: 10px auto;
+    padding: 12px 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    font-size: 14px;
+    color: #3a2a30;
+  }
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div id="diffusion"></div>
+  <div id="grain"></div>
+
+  <div id="logoWrap">
+    <div id="logoGroup">
+      <div id="halo"></div>
+      <div id="logo">Aimee</div>
+    </div>
+  </div>
+</div>
+
+<div id="controls">
+  <label>
+    Progression (bottom → top)
+    <input id="progress" type="range" min="0" max="100" value="0">
+  </label>
+
+  <label>
+    Tone / Maturity (blush → lilac)
+    <input id="depth" type="range" min="0" max="100" value="8">
+  </label>
+</div>
+
+<script>
+  const diffusion = document.getElementById("diffusion");
+  const progress = document.getElementById("progress");
+  const depth = document.getElementById("depth");
+
+  function wineColor(d) {
+    // pale blush -> deep lilac
+    const light = { r: 246, g: 226, b: 236 };     // barely-there pink
+    const dark  = { r: 208, g: 148, b: 234 };     // deep lilac target
+
+    const t = d / 100;
+
+    const r = Math.round(light.r + (dark.r - light.r) * t);
+    const g = Math.round(light.g + (dark.g - light.g) * t);
+    const b = Math.round(light.b + (dark.b - light.b) * t);
+
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function update() {
+    const p = progress.value;
+    const d = depth.value;
+    const c = wineColor(d);
+
+    diffusion.style.transform = `translateY(${100 - p}%)`;
+
+    diffusion.style.background = `
+      radial-gradient(circle at 20% 120%, ${c}, transparent 58%),
+      radial-gradient(circle at 80% 115%, ${c}, transparent 62%),
+      radial-gradient(circle at 50% 130%, ${c}, transparent 58%)
+    `;
+  }
+
+  progress.addEventListener("input", update);
+  depth.addEventListener("input", update);
+  update();
+</script>
+
+</body>
+</html>
