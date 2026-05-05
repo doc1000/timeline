@@ -210,7 +210,8 @@ let dragMoved = false;
 let livePreview = null;    // { ev, newStart?, newEnd?, prepMins? }
 let dragTargetRing = null;
 let mouseDownPos = null;
-let ringClickPrep = null;  // { start: Date } — ring clicked for new event
+let ringClickPrep = null;  // { start: Date, ringName: string }
+let viewDate = null;       // null = real now; Date = time-travel target
 
 const canvas = document.getElementById('clock');
 const ctx = canvas.getContext('2d');
@@ -247,7 +248,7 @@ function getEventEnd(ev){ return ev.end?.dateTime ? new Date(ev.end.dateTime) : 
 function calendarIdOf(ev){ return ev._calendarId || CALENDAR_ID; }
 
 function ringForEvent(date){
-  const now = new Date();
+  const now = getNow();
   if (isSameDay(date, now)) return 'Day';
   const ws = startOfWeekMonday(now); const we = new Date(ws); we.setDate(ws.getDate()+7);
   if (date >= ws && date < we) return 'Week';
@@ -271,6 +272,22 @@ function durationProgress(ev, ringName){
   if (ringName === 'Month') return ms / (daysInMonth(start.getFullYear(), start.getMonth())*24*3600*1000);
   const y0 = new Date(start.getFullYear(),0,1); const y1 = new Date(start.getFullYear()+1,0,1);
   return ms / (y1-y0);
+}
+
+// --- Time-travel helpers ---
+function getNow() { return viewDate ? new Date(viewDate) : new Date(); }
+function setViewDate(ringName, d) {
+  // For Year ring: keep current time-of-day, just move the calendar date
+  if (ringName === 'Year') {
+    const t = getNow();
+    d.setHours(t.getHours(), t.getMinutes(), 0, 0);
+  }
+  viewDate = d;
+  if (accessToken) loadEvents(); else draw();
+}
+function resetViewDate() {
+  viewDate = null;
+  if (accessToken) loadEvents(); else draw();
 }
 
 // --- Prep metadata helpers ---
@@ -303,7 +320,7 @@ function ringAtDist(dist) {
 }
 function dateFromAngle(angle, ringName) {
   const progress = ((angle + Math.PI / 2) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI);
-  const now = new Date();
+  const now = getNow();
   if (ringName === 'Hour') {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), 0, 0, 0);
     d.setMinutes(Math.round(progress * 60));
@@ -376,7 +393,7 @@ function cancelForm() {
   $('title').value = '';
   $('notes').value = '';
   $('duration').value = 30;
-  const d = new Date(); d.setMinutes(Math.ceil(d.getMinutes()/15)*15, 0, 0);
+  const d = getNow(); d.setMinutes(Math.ceil(d.getMinutes()/15)*15, 0, 0);
   $('start').value = toLocalDatetimeValue(d);
 }
 
@@ -418,8 +435,8 @@ function initTokenClient(){
 }
 
 async function loadEvents(){
-  const now = new Date();
-  const later = new Date(); later.setDate(now.getDate()+90);
+  const now = getNow();
+  const later = new Date(now); later.setDate(now.getDate()+90);
   const params = new URLSearchParams({
     timeMin: now.toISOString(), timeMax: later.toISOString(),
     singleEvents: 'true', orderBy: 'startTime', maxResults: '200'
@@ -651,7 +668,7 @@ function drawEvents(){
 }
 
 function periodMs(ringName) {
-  const now = new Date();
+  const now = getNow();
   if (ringName === 'Hour')  return 3600000;
   if (ringName === 'Day')   return 86400000;
   if (ringName === 'Week')  return 7*86400000;
@@ -660,7 +677,7 @@ function periodMs(ringName) {
 }
 function drawTickMarks(ringIdx) {
   const ring = rings[ringIdx];
-  const now  = new Date();
+  const now  = getNow();
   const ticks = [];
 
   if (ring.name === 'Hour') {
@@ -730,7 +747,7 @@ function drawEventPanel(){
 }
 function draw(){
   ctx.clearRect(0,0,canvas.width,canvas.height); drawBackground();
-  const now = new Date();
+  const now = getNow();
   const yearP  = (now - new Date(now.getFullYear(),0,1)) / (new Date(now.getFullYear()+1,0,1) - new Date(now.getFullYear(),0,1));
   const monthP = ((now.getDate()-1)+now.getHours()/24) / daysInMonth(now.getFullYear(), now.getMonth());
   const weekP  = (((now.getDay()+6)%7)+now.getHours()/24+now.getMinutes()/1440) / 7;
@@ -740,7 +757,7 @@ function draw(){
     polarArc(rings[i].r, rings[i].w, p, hoveredRing===i ? rings[i].active : idleRingColor, hoveredRing===i)
   );
 
-  // Tick marks — show on hovered ring, or on drag target ring
+  // Tick marks — hovered ring or drag target ring
   if (hoveredRing !== null) drawTickMarks(hoveredRing);
   if (dragging && dragTargetRing) {
     const idx = rings.findIndex(r => r.name === dragTargetRing.name);
@@ -749,13 +766,36 @@ function draw(){
 
   drawEvents();
 
-  ctx.fillStyle='rgba(255,255,255,0.88)'; ctx.font='30px system-ui'; ctx.textAlign='center';
+  // Center: time + date (accent-tinted in time-travel mode)
+  const isTT = viewDate !== null;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = isTT ? 'rgba(158,215,195,0.95)' : 'rgba(255,255,255,0.88)';
+  ctx.font = '30px system-ui';
   ctx.fillText(now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), cx, cy+8);
-  ctx.font='12px system-ui'; ctx.fillStyle='rgba(255,255,255,0.48)';
+  ctx.font = '12px system-ui';
+  ctx.fillStyle = isTT ? 'rgba(158,215,195,0.7)' : 'rgba(255,255,255,0.48)';
   ctx.fillText(now.toDateString(), cx, cy+28);
 
+  // Reset button (only in time-travel mode)
+  canvas._resetBtn = null;
+  if (isTT) {
+    const bw = 68, bh = 20, bx = cx - bw/2, by = cy - 58;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 10);
+    ctx.fillStyle = 'rgba(158,215,195,0.2)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(158,215,195,0.65)';
+    ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    ctx.font = '11px system-ui';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('↺  back to now', cx, by + bh/2);
+    ctx.textBaseline = 'alphabetic';
+    canvas._resetBtn = { x: bx, y: by, w: bw, h: bh };
+  }
+
   if (hoveredRing !== null && !dragging) {
-    ctx.fillStyle='white'; ctx.font='16px system-ui'; ctx.textAlign='center';
+    ctx.fillStyle = 'white'; ctx.font = '16px system-ui'; ctx.textAlign = 'center';
     ctx.fillText(rings[hoveredRing].name.toUpperCase(), cx, cy-36);
     drawRingEvents(rings[hoveredRing].name);
   }
@@ -802,11 +842,11 @@ canvas.addEventListener('mousedown', e => {
     e.preventDefault();
     return;
   }
-  // Track ring click for potential new-event creation on mouseup
+  // Track ring click — used for time-travel on mouseup
   const dx = mx - cx, dy = my - cy;
   const ring = ringAtDist(Math.sqrt(dx*dx + dy*dy));
   if (ring) {
-    ringClickPrep = { start: dateFromAngle(Math.atan2(dy, dx), ring.name) };
+    ringClickPrep = { start: dateFromAngle(Math.atan2(dy, dx), ring.name), ringName: ring.name };
   } else {
     ringClickPrep = null;
   }
@@ -887,14 +927,23 @@ canvas.addEventListener('mouseup', async e => {
     draw(); return;
   }
 
-  // Ring click → new event (only if mouse barely moved)
   const moved = mouseDownPos ? Math.hypot(mx - mouseDownPos.mx, my - mouseDownPos.my) > 4 : false;
-  if (!moved && ringClickPrep) {
-    openForm(null, ringClickPrep.start);
-  } else if (!moved) {
-    // Click on empty space — deselect
-    selectedEvent = null;
-    updateSelectedPanel();
+  if (!moved) {
+    // Check reset button
+    const rb = canvas._resetBtn;
+    if (rb && mx >= rb.x && mx <= rb.x + rb.w && my >= rb.y && my <= rb.y + rb.h) {
+      mouseDownPos = null; ringClickPrep = null;
+      resetViewDate(); return;
+    }
+    if (ringClickPrep) {
+      // All ring clicks time-travel to the clicked position.
+      // New events are created only through the sidebar form.
+      setViewDate(ringClickPrep.ringName, ringClickPrep.start);
+    } else {
+      // Click on empty space — deselect
+      selectedEvent = null;
+      updateSelectedPanel();
+    }
   }
   mouseDownPos = null; ringClickPrep = null;
   draw();
@@ -911,7 +960,7 @@ $('plus15').onclick = () => moveSelected(15);
 $('plusDay').onclick = () => moveSelected(24*60);
 $('deleteBtn').onclick = deleteSelected;
 
-const defaultStart = new Date(); defaultStart.setMinutes(Math.ceil(defaultStart.getMinutes()/15)*15,0,0);
+const defaultStart = getNow(); defaultStart.setMinutes(Math.ceil(defaultStart.getMinutes()/15)*15,0,0);
 $('start').value = toLocalDatetimeValue(defaultStart);
 setInterval(draw, 1000);
 draw();
