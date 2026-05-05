@@ -212,7 +212,8 @@ let dragTargetRing = null;
 let mouseDownPos = null;
 let ringClickPrep = null;  // { start: Date, ringName: string }
 let viewDate = null;       // null = real now; Date = time-travel target
-let lastMarkerClick = null; // { ev, time } — for double-click detection
+let lastMarkerClick = null; // { ev, time } — for double-click on event marker
+let lastRingClick = null;   // { ringName, time } — for double-click on empty ring
 
 const canvas = document.getElementById('clock');
 const ctx = canvas.getContext('2d');
@@ -901,11 +902,10 @@ canvas.addEventListener('mouseup', async e => {
           lastMarkerClick.ev === dragging.ev &&
           now - lastMarkerClick.time < 350;
         if (isDouble) {
-          // Double-click → time-travel to event start
           lastMarkerClick = null;
-          setViewDate('Day', new Date(getEventStart(dragging.ev)));
+          viewDate = new Date(getEventStart(dragging.ev));
+          if (accessToken) loadEvents(); else draw();
         } else {
-          // Single click → select + open form
           selectedEvent = dragging.ev;
           updateSelectedPanel();
           openForm(dragging.ev);
@@ -948,9 +948,17 @@ canvas.addEventListener('mouseup', async e => {
       resetViewDate(); return;
     }
     if (ringClickPrep) {
-      // All ring clicks time-travel to the clicked position.
-      // New events are created only through the sidebar form.
-      setViewDate(ringClickPrep.ringName, ringClickPrep.start);
+      const now = Date.now();
+      const isDouble = lastRingClick &&
+        lastRingClick.ringName === ringClickPrep.ringName &&
+        now - lastRingClick.time < 350;
+      if (isDouble) {
+        lastRingClick = null;
+        setViewDate(ringClickPrep.ringName, ringClickPrep.start);
+      } else {
+        openForm(null, ringClickPrep.start);
+        lastRingClick = { ringName: ringClickPrep.ringName, time: now };
+      }
     } else {
       // Click on empty space — deselect
       selectedEvent = null;
