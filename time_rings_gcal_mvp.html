@@ -212,6 +212,7 @@ let dragTargetRing = null;
 let mouseDownPos = null;
 let ringClickPrep = null;  // { start: Date, ringName: string }
 let viewDate = null;       // null = real now; Date = time-travel target
+let lastMarkerClick = null; // { ev, time } — for double-click detection
 
 const canvas = document.getElementById('clock');
 const ctx = canvas.getContext('2d');
@@ -894,11 +895,22 @@ canvas.addEventListener('mouseup', async e => {
 
   if (dragging) {
     if (!dragMoved) {
-      // Treat as click
       if (dragging.type === 'start') {
-        selectedEvent = dragging.ev;
-        updateSelectedPanel();
-        openForm(dragging.ev);
+        const now = Date.now();
+        const isDouble = lastMarkerClick &&
+          lastMarkerClick.ev === dragging.ev &&
+          now - lastMarkerClick.time < 350;
+        if (isDouble) {
+          // Double-click → time-travel to event start
+          lastMarkerClick = null;
+          setViewDate('Day', new Date(getEventStart(dragging.ev)));
+        } else {
+          // Single click → select + open form
+          selectedEvent = dragging.ev;
+          updateSelectedPanel();
+          openForm(dragging.ev);
+          lastMarkerClick = { ev: dragging.ev, time: now };
+        }
       }
     } else if (livePreview) {
       const ev = livePreview.ev;
