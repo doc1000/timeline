@@ -147,6 +147,9 @@
 
     <div class="row">
       <button id="authorizeBtn">Sign in / authorize</button>
+      <button id="signOutBtn" class="secondary" disabled>Sign out</button>
+    </div>
+    <div class="row">
       <button id="refreshBtn" class="secondary" disabled>Refresh events</button>
     </div>
 
@@ -183,23 +186,24 @@
     <div id="eventList" class="event-list"></div>
   </aside>
 
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 /*
   Setup:
-  1) Serve locally: python -m http.server 5173
-  2) Visit: http://localhost:5173/time_rings_gcal_mvp.html
-  3) In Google Cloud, enable Google Calendar API.
-  4) Create OAuth Client ID: Web application.
-  5) Add Authorized JavaScript origin: http://localhost:5173
-  6) Paste Client ID into the app.
+  1) pip install -r requirements.txt
+  2) Run bash.bat (auth server + static server) or:
+       python gcal_auth_server.py
+       python -m http.server 5173
+  3) Visit: http://127.0.0.1:5173/time_rings_gcal_mvp.html
+  4) In Google Cloud, enable Google Calendar API.
+  5) OAuth Client ID: Web application.
+  6) Authorized JavaScript origins: http://127.0.0.1:5173 and http://localhost:5173
+  7) Authorized redirect URI: http://127.0.0.1:5174/oauth/callback
+  8) Paste Client ID into the app and sign in once; tokens live in OS keyring.
 */
 
-const DISCOVERY_DOC = null; // Not needed: this MVP uses fetch + REST directly.
-const SCOPES = 'https://www.googleapis.com/auth/calendar';
+const AUTH_BASE = 'http://127.0.0.1:5174';
 const CALENDAR_ID = 'primary'; // used only for new event creation
 
-let tokenClient;
 let accessToken = null;
 let selectedEvent = null;
 let editingEvent = null;
@@ -399,7 +403,109 @@ function cancelForm() {
   $('start').value = toLocalDatetimeValue(d);
 }
 
-async function api(path, options={}){
+async function loadAuthConfigFromServer(){
+  try {
+    const res = await fetch(`${AUTH_BASE}/api/config`);
+    if(!res.ok) return false;
+    const cfg = await res.json();
+    const fromEnv = cfg.client_id || '';
+    const field = $('clientId').value.trim();
+    if(fromEnv && field !== fromEnv){
+      $('clientId').value = fromEnv;
+      localStorage.setItem('gcal_client_id', fromEnv);
+    } else if(fromEnv && !field){
+      $('clientId').value = fromEnv;
+      localStorage.setItem('gcal_client_id', fromEnv);
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function syncClientIdToAuthServer(){
+  const clientId = $('clientId').value.trim();
+  if(!clientId) return;
+  try {
+    await fetch(`${AUTH_BASE}/api/client-id`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_id: clientId })
+    });
+  } catch (_) { /* auth server may be offline */ }
+}
+
+async function fetchAccessTokenFromStore(){
+  const res = await fetch(`${AUTH_BASE}/api/token`);
+  if(!res.ok){
+    accessToken = null;
+    return null;
+  }
+  const data = await res.json();
+  accessToken = data.access_token || null;
+  return accessToken;
+}
+
+function setConnectedUi(connected){
+  $('refreshBtn').disabled = !connected;
+  $('createBtn').disabled = !connected;
+  $('signOutBtn').disabled = !connected;
+}
+
+async function ensureAccessToken(){
+  if(accessToken) return accessToken;
+  return fetchAccessTokenFromStore();
+}
+
+async function restoreSession(silent=true){
+  const authUp = await loadAuthConfigFromServer();
+  if(!authUp && !silent){
+    setStatus(`Auth server not reachable at ${AUTH_BASE}. Run: python gcal_auth_server.py`);
+  }
+  await syncClientIdToAuthServer();
+  try {
+    const token = await fetchAccessTokenFromStore();
+    if(token){
+      setConnectedUi(true);
+      setStatus('Restored calendar connection from secure storage.');
+      await loadEvents();
+      return true;
+    }
+  } catch (_) {}
+  setConnectedUi(false);
+  if(!silent) setStatus('Not connected. Add a Client ID, then sign in.');
+  return false;
+}
+
+function startOAuthFlow(forceConsent){
+  const clientId = $('clientId').value.trim();
+  if(!clientId){
+    setStatus('Paste Client ID and Save, or add Google_Client_Id_desktop to .env and reload.');
+    return;
+  }
+  setStatus('Opening Google sign-in… (watch the auth server terminal for logs)');
+  syncClientIdToAuthServer();
+  const q = new URLSearchParams({ client_id: clientId });
+  if(forceConsent) q.set('force', '1');
+  window.location.href = `${AUTH_BASE}/oauth/start?` + q.toString();
+}
+
+async function signOut(){
+  try {
+    await fetch(`${AUTH_BASE}/api/logout`, { method: 'POST' });
+  } catch (_) {}
+  accessToken = null;
+  events = [];
+  selectedEvent = null;
+  setConnectedUi(false);
+  renderEventList();
+  updateSelectedPanel();
+  draw();
+  setStatus('Signed out. Tokens removed from secure storage.');
+}
+
+async function api(path, options={}, retried=false){
+  await ensureAccessToken();
   if(!accessToken) throw new Error('Not authorized');
   const res = await fetch('https://www.googleapis.com/calendar/v3' + path, {
     ...options,
@@ -409,31 +515,18 @@ async function api(path, options={}){
       ...(options.headers || {})
     }
   });
+  if(res.status === 401 && !retried){
+    accessToken = null;
+    await fetchAccessTokenFromStore();
+    if(accessToken) return api(path, options, true);
+    throw new Error('Session expired. Sign in again.');
+  }
   if(!res.ok){
     const text = await res.text();
     throw new Error(`${res.status} ${res.statusText}: ${text}`);
   }
   if(res.status === 204) return null;
   return res.json();
-}
-
-function initTokenClient(){
-  const clientId = $('clientId').value.trim();
-  if(!clientId){ setStatus('Paste and save your Google OAuth Client ID first.'); return false; }
-  if(!window.google?.accounts?.oauth2){ setStatus('Google Identity Services script is still loading. Try again.'); return false; }
-  tokenClient = google.accounts.oauth2.initTokenClient({
-    client_id: clientId,
-    scope: SCOPES,
-    callback: async (tokenResponse) => {
-      if(tokenResponse.error){ setStatus('Auth error: ' + tokenResponse.error); return; }
-      accessToken = tokenResponse.access_token;
-      $('refreshBtn').disabled = false;
-      $('createBtn').disabled = false;
-      setStatus('Connected. Loading events...');
-      await loadEvents();
-    }
-  });
-  return true;
 }
 
 async function loadEvents(){
@@ -969,9 +1062,19 @@ canvas.addEventListener('mouseup', async e => {
   draw();
 });
 
-$('saveClientBtn').onclick = () => { localStorage.setItem('gcal_client_id', $('clientId').value.trim()); initTokenClient(); setStatus('Client ID saved. Now sign in.'); };
-$('clearClientBtn').onclick = () => { localStorage.removeItem('gcal_client_id'); $('clientId').value=''; setStatus('Client ID cleared.'); };
-$('authorizeBtn').onclick = () => { if(initTokenClient()) tokenClient.requestAccessToken({prompt: accessToken ? '' : 'consent'}); };
+$('saveClientBtn').onclick = async () => {
+  localStorage.setItem('gcal_client_id', $('clientId').value.trim());
+  await syncClientIdToAuthServer();
+  setStatus('Client ID saved. Sign in to connect (or reload if already authorized).');
+};
+$('clearClientBtn').onclick = async () => {
+  localStorage.removeItem('gcal_client_id');
+  $('clientId').value='';
+  await signOut();
+  setStatus('Client ID cleared.');
+};
+$('authorizeBtn').onclick = () => startOAuthFlow(true);
+$('signOutBtn').onclick = signOut;
 $('refreshBtn').onclick = loadEvents;
 $('createForm').onsubmit = createEvent;
 $('cancelBtn').onclick = cancelForm;
@@ -984,6 +1087,30 @@ const defaultStart = getNow(); defaultStart.setMinutes(Math.ceil(defaultStart.ge
 $('start').value = toLocalDatetimeValue(defaultStart);
 setInterval(draw, 1000);
 draw();
+
+(function handleAuthReturn(){
+  const params = new URLSearchParams(window.location.search);
+  const auth = params.get('auth');
+  const failReason = params.get('reason');
+  if(!auth) {
+    restoreSession(true);
+    return;
+  }
+  params.delete('auth');
+  params.delete('reason');
+  const clean = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+  window.history.replaceState({}, '', clean);
+  if(auth === 'ok') {
+    restoreSession(false).then(ok => {
+      if(ok) setStatus('Connected. Calendar tokens saved in secure storage.');
+      else setStatus('Signed in, but could not read tokens. Is gcal_auth_server.py running?');
+    });
+  } else {
+    const reason = failReason || 'unknown';
+    setStatus(`Sign-in failed (${reason}). Check auth server logs.`);
+    restoreSession(true);
+  }
+})();
 </script>
 </body>
 </html>
