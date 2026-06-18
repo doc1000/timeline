@@ -24,7 +24,7 @@
     color: var(--text);
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 272px;
+    grid-template-columns: minmax(0, 1fr) 316px;
     grid-template-rows: auto 1fr;
     gap: 10px 14px;
     padding: 6px 12px 6px;
@@ -97,18 +97,21 @@
     min-height: 0;
     width: 100%;
     max-width: min(100%, 820px);
+    position: relative;
     display: flex;
-    flex-direction: row;
     align-items: center;
     justify-content: center;
-    gap: 10px;
-    overflow: hidden;
+    overflow: visible;
   }
   .selected-dock {
-    flex: 0 0 132px;
-    width: 132px;
-    max-height: 100%;
-    padding: 10px 10px;
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 4;
+    width: 168px;
+    max-height: 88%;
+    padding: 10px 11px;
     border-radius: 8px;
     background: rgba(0, 0, 0, 0.52);
     border: 1px solid rgba(255, 255, 255, 0.1);
@@ -116,25 +119,26 @@
     flex-direction: column;
     justify-content: center;
     overflow: auto;
-    align-self: stretch;
+    pointer-events: auto;
   }
   .selected-dock:not(.visible) {
     visibility: hidden;
     pointer-events: none;
     border-color: transparent;
     background: transparent;
-    flex: 0 0 0;
-    width: 0;
-    min-width: 0;
-    padding: 0;
-    overflow: hidden;
   }
   .selected-dock .selected-card {
     font-size: 12px;
     line-height: 1.35;
     margin: 0 0 8px;
   }
-  .selected-dock .selected-card strong { font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px; }
+  .selected-dock .selected-card strong { font-size: 14px; font-weight: 600; display: block; margin-bottom: 4px; }
+  .selected-dock .dock-until {
+    display: block;
+    font-size: 11px;
+    color: var(--accent);
+    margin: 0 0 6px;
+  }
   .selected-dock .pillbar {
     margin-top: 0;
     flex-direction: column;
@@ -148,13 +152,14 @@
     border-radius: 5px;
   }
   .ring-row {
-    flex: 1 1 0;
+    flex: 0 1 auto;
+    width: 100%;
+    height: 100%;
     min-height: 0;
     min-width: 0;
     display: flex;
     justify-content: center;
     align-items: center;
-    width: 100%;
     margin: 0 auto;
   }
   .canvas-wrap {
@@ -162,7 +167,8 @@
     height: var(--ring-size, 420px);
     max-width: 100%;
     max-height: 100%;
-    flex-shrink: 1;
+    aspect-ratio: 1;
+    flex-shrink: 0;
   }
   canvas {
     cursor: pointer;
@@ -305,6 +311,17 @@
   button.danger { background: rgba(255,192,168,0.1); border-color: rgba(255,192,168,0.28); }
   button:disabled { opacity: .4; cursor: not-allowed; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .duration-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+  .edit-until {
+    font-size: 10px;
+    color: var(--accent);
+    margin: -2px 0 10px;
+  }
   .stack { display: grid; gap: 6px; }
   .pillbar { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
   .pillbar button { width: auto; padding: 5px 8px; font-size: 11px; }
@@ -367,8 +384,6 @@
     aside { grid-column: 1; grid-row: 3; max-height: none; }
     .ring-row { width: 100%; }
     .canvas-wrap { width: var(--ring-size, 320px); height: var(--ring-size, 320px); }
-    .selected-dock.visible { flex: 0 0 120px; width: 120px; }
-    .dock-slot { width: 100%; }
   }
 </style>
 </head>
@@ -424,15 +439,19 @@
       <div id="paneEdit" class="side-pane" role="tabpanel" hidden>
         <form id="createForm" class="stack">
           <input id="title" placeholder="Event title" required />
-          <div class="row">
-            <div>
-              <label for="start">Start</label>
-              <input id="start" type="datetime-local" required />
-            </div>
-            <div>
-              <label for="duration">Minutes</label>
-              <input id="duration" type="number" min="5" step="5" value="30" required />
-            </div>
+          <label for="start">Start</label>
+          <input id="start" type="datetime-local" required />
+          <p id="editUntil" class="edit-until" hidden></p>
+          <label for="durationValue">Duration</label>
+          <div class="duration-row">
+            <input id="durationValue" type="number" min="0.1" step="any" value="30" required />
+            <select id="durationUnit" aria-label="Duration unit">
+              <option value="minutes">Minutes</option>
+              <option value="hours">Hours</option>
+              <option value="days">Days</option>
+              <option value="weeks">Weeks</option>
+              <option value="months">Months</option>
+            </select>
           </div>
           <textarea id="notes" placeholder="Notes (optional)" rows="2" style="resize:vertical"></textarea>
           <div class="row">
@@ -526,13 +545,9 @@ function syncRingZoomUi(){
 }
 function layoutRingSize(){
   const stage = document.querySelector('.ring-stage');
-  const row = document.querySelector('.ring-row');
   const wrap = document.querySelector('.canvas-wrap');
-  const dock = $('selectedDock');
-  if (!stage || !row || !wrap) return;
-  const dockW = dock?.classList.contains('visible') ? 142 : 0;
-  const gap = 10;
-  const availW = stage.clientWidth - dockW - gap;
+  if (!stage || !wrap) return;
+  const availW = stage.clientWidth;
   const availH = stage.clientHeight;
   const base = Math.min(availW, availH, 640);
   const size = Math.max(200, Math.floor(base * ringZoom));
@@ -628,18 +643,69 @@ function ringForEvent(date){
   return 'Year';
 }
 
-/** Time until start, scaled by which ring the event sits on. */
-function formatUntilStart(startDate, ringName){
+/** Time until start; units follow wall-clock distance from now. */
+function formatTimeUntil(startDate){
   const now = getNow();
   const ms = startDate - now;
   if (ms <= 0) return 'now';
-  const ring = ringName || ringForEvent(startDate);
-  if (ring === 'Hour') return `${Math.max(1, Math.round(ms / 60000))}m`;
-  if (ring === 'Day') return `${(ms / 3600000).toFixed(1)}h`;
-  if (ring === 'Week') return `${(ms / 86400000).toFixed(1)}d`;
-  if (ring === 'Month') return `${Math.round(ms / 86400000)}d`;
-  const monthMs = 30.4375 * 86400000;
-  return `${(ms / monthMs).toFixed(1)}mo`;
+  const hour = 3600000;
+  const day = 86400000;
+  const week = 7 * day;
+  const month = 30.4375 * day;
+  if (ms <= hour) return `${Math.max(1, Math.round(ms / 60000))} min`;
+  if (ms <= day) return `${(ms / hour).toFixed(1)} hr`;
+  if (ms <= week) return `${(ms / day).toFixed(1)} day`;
+  if (ms <= month) return `${(ms / week).toFixed(1)} wk`;
+  return `${(ms / month).toFixed(1)} mo`;
+}
+function formatUntilStart(startDate, _ringName){
+  return formatTimeUntil(startDate);
+}
+
+const DURATION_UNIT_MS = {
+  minutes: 60000,
+  hours: 3600000,
+  days: 86400000,
+  weeks: 7 * 86400000,
+  months: 30.4375 * 86400000,
+};
+function durationMsFromForm(){
+  const val = Number($('durationValue').value);
+  const unit = $('durationUnit').value || 'minutes';
+  const mul = DURATION_UNIT_MS[unit] || DURATION_UNIT_MS.minutes;
+  if (!val || val <= 0 || !Number.isFinite(val)) return 30 * DURATION_UNIT_MS.minutes;
+  return val * mul;
+}
+function setDurationFormFromMs(ms){
+  const order = ['months', 'weeks', 'days', 'hours', 'minutes'];
+  const msVal = Math.max(60000, ms || 1800000);
+  for (const unit of order) {
+    const mul = DURATION_UNIT_MS[unit];
+    const v = msVal / mul;
+    if (v >= 1) {
+      $('durationUnit').value = unit;
+      $('durationValue').value = unit === 'minutes'
+        ? Math.max(5, Math.round(v))
+        : (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toFixed(1));
+      return;
+    }
+  }
+  $('durationUnit').value = 'minutes';
+  $('durationValue').value = 30;
+}
+function refreshEditUntil(){
+  const el = $('editUntil');
+  if (!el || activeSideTab !== 'edit') {
+    if (el) el.hidden = true;
+    return;
+  }
+  const start = fromLocalInput($('start').value);
+  if (isNaN(start.getTime())) {
+    el.hidden = true;
+    return;
+  }
+  el.textContent = `Starts in ${formatTimeUntil(start)}`;
+  el.hidden = false;
 }
 function progressForRing(date, ringName){
   const now = date;
@@ -838,7 +904,6 @@ function renderUpcomingTab(){
     const offRing = sorted.filter(e => ringForEvent(getEventStart(e)) !== focusName);
     ordered = [...onRing, ...offRing];
   }
-  const scaleRing = focusName;
   ordered.forEach(ev => {
     const start = getEventStart(ev);
     const onFocus = focusName && ringForEvent(start) === focusName;
@@ -850,8 +915,8 @@ function renderUpcomingTab(){
     if (focusName && !onFocus) cls += ' dimmed';
     btn.className = cls;
     const timeShort = fmtDate(start).replace(/^[^,]+,?\s*/, '');
-    const until = scaleRing ? formatUntilStart(start, scaleRing) : null;
-    const untilBit = until ? ` · in ${until}` : '';
+    const until = formatTimeUntil(start);
+    const untilBit = until !== 'now' ? ` · in ${until}` : '';
     btn.innerHTML = `<span class="mr-time">${timeShort} · ${ringForEvent(start)}${untilBit}</span>${ev.summary || '(untitled)'}`;
     btn.onclick = () => {
       selectedEvent = ev;
@@ -880,11 +945,12 @@ function openForm(ev, prefilledStart) {
     const end = getEventEnd(ev);
     $('title').value = ev.summary || '';
     $('start').value = toLocalDatetimeValue(start);
-    $('duration').value = Math.round((end - start) / 60000);
+    setDurationFormFromMs(end - start);
     $('notes').value = getDisplayDescription(ev);
   } else {
     $('title').value = '';
-    $('duration').value = 30;
+    $('durationValue').value = 30;
+    $('durationUnit').value = 'minutes';
     $('notes').value = '';
     if (prefilledStart) $('start').value = toLocalDatetimeValue(prefilledStart);
   }
@@ -895,6 +961,7 @@ function openForm(ev, prefilledStart) {
   if (ev && !writable) {
     setStatus(`View only — "${ev._calendarSummary || 'this calendar'}" cannot be edited in Time Rings.`);
   }
+  refreshEditUntil();
   $('title').focus();
 }
 
@@ -903,7 +970,9 @@ function cancelForm() {
   $('createForm').classList.remove('ring-highlight');
   $('title').value = '';
   $('notes').value = '';
-  $('duration').value = 30;
+  $('durationValue').value = 30;
+  $('durationUnit').value = 'minutes';
+  $('editUntil').hidden = true;
   const d = getNow(); d.setMinutes(Math.ceil(d.getMinutes()/15)*15, 0, 0);
   $('start').value = toLocalDatetimeValue(d);
 }
@@ -1082,8 +1151,7 @@ async function createEvent(e){
   e.preventDefault();
   const title = $('title').value.trim();
   const start = fromLocalInput($('start').value);
-  const minutes = Number($('duration').value || 30);
-  const end = new Date(start.getTime()+minutes*60000);
+  const end = new Date(start.getTime() + durationMsFromForm());
   const notes = $('notes').value.trim();
   if(!title || isNaN(start.getTime())) return;
   const prepMins = editingEvent ? getPrepMinutes(editingEvent) : 5;
@@ -1176,6 +1244,19 @@ async function moveEvent(ev, minutes) {
   await loadEvents();
 }
 
+function refreshDockUntil(){
+  if (!selectedEvent || !$('selectedDock').classList.contains('visible')) return;
+  const el = $('selectedPanel').querySelector('.dock-until');
+  const until = formatTimeUntil(getEventStart(selectedEvent));
+  if (until === 'now') {
+    if (el) el.remove();
+    return;
+  }
+  const text = `In ${until}`;
+  if (el) el.textContent = text;
+  else updateSelectedPanel();
+}
+
 function updateSelectedPanel(){
   const has = !!selectedEvent;
   const dock = $('selectedDock');
@@ -1187,7 +1268,6 @@ function updateSelectedPanel(){
     dock.classList.remove('visible');
     $('selectedPanel').innerHTML = '';
     syncUpcomingFromRingFocus();
-    layoutRingSize();
     return;
   }
   dock.classList.add('visible');
@@ -1196,11 +1276,13 @@ function updateSelectedPanel(){
   const when = eventIsAllDay(selectedEvent)
     ? `${start.toLocaleDateString([], { weekday:'short', month:'short', day:'numeric' })} · all day`
     : `${fmtDate(start)} – ${end.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})}`;
+  const until = formatTimeUntil(start);
   $('selectedPanel').innerHTML =
     `<strong>${selectedEvent.summary || '(untitled)'}</strong>` +
-    `${when}<br><span class="tiny">Ring: ${ringForEvent(start)}</span>`;
+    `${when}<br>` +
+    (until !== 'now' ? `<span class="dock-until">In ${until}</span><br>` : '') +
+    `<span class="tiny">Ring: ${ringForEvent(start)}</span>`;
   syncUpcomingFromRingFocus();
-  layoutRingSize();
 }
 
 function arc(radius, thickness, a0, a1, color, glow=false){
@@ -1632,6 +1714,7 @@ $('signOutBtn').onclick = signOut;
 $('refreshBtn').onclick = loadEvents;
 $('createForm').onsubmit = createEvent;
 $('cancelBtn').onclick = cancelForm;
+$('start').addEventListener('input', refreshEditUntil);
 $('minus15').onclick = () => moveSelected(-15);
 $('plus15').onclick = () => moveSelected(15);
 $('plusDay').onclick = () => moveSelected(24*60);
@@ -1641,7 +1724,7 @@ $('ringZoomOut').onclick = () => setRingZoom(ringZoom - RING_ZOOM_STEP);
 
 const defaultStart = getNow(); defaultStart.setMinutes(Math.ceil(defaultStart.getMinutes()/15)*15,0,0);
 $('start').value = toLocalDatetimeValue(defaultStart);
-setInterval(draw, 1000);
+setInterval(() => { draw(); refreshEditUntil(); refreshDockUntil(); }, 1000);
 const ringStageEl = document.querySelector('.ring-stage');
 if (ringStageEl && typeof ResizeObserver !== 'undefined') {
   new ResizeObserver(() => layoutRingSize()).observe(ringStageEl);
