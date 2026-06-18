@@ -4,13 +4,22 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import secrets
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import gcal_auth
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+LOG_DIR = PROJECT_ROOT / "logs"
+LOG_FILE = LOG_DIR / "gcal_auth.log"
+LOG_MAX_BYTES = 512 * 1024
+LOG_BACKUP_COUNT = 3
 
 HOST = "127.0.0.1"
 PORT = 5174
@@ -24,8 +33,32 @@ ALLOWED_ORIGINS = {
 _pending: dict[str, dict] = {}
 
 
+def _setup_logger() -> logging.Logger:
+    LOG_DIR.mkdir(exist_ok=True)
+    logger = logging.getLogger("timeline.gcal_auth")
+    if logger.handlers:
+        return logger
+    logger.setLevel(logging.INFO)
+    fmt = logging.Formatter("%(asctime)s %(levelname)s %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
+    file_handler = RotatingFileHandler(
+        LOG_FILE,
+        maxBytes=LOG_MAX_BYTES,
+        backupCount=LOG_BACKUP_COUNT,
+        encoding="utf-8",
+    )
+    file_handler.setFormatter(fmt)
+    stream_handler = logging.StreamHandler()
+    stream_handler.setFormatter(logging.Formatter("%(message)s"))
+    logger.addHandler(file_handler)
+    logger.addHandler(stream_handler)
+    return logger
+
+
+_logger = _setup_logger()
+
+
 def _log(msg: str) -> None:
-    print(msg, flush=True)
+    _logger.info(msg)
 
 
 def _cors_origin(handler: BaseHTTPRequestHandler) -> str | None:
@@ -222,6 +255,7 @@ def main() -> None:
     default = clients.default_client_id()
     server = ThreadingHTTPServer((HOST, PORT), AuthHandler)
     _log(f"Calendar auth server pid={os.getpid()} on http://{HOST}:{PORT}")
+    _log(f"Log file: {LOG_FILE} (max {LOG_MAX_BYTES // 1024} KiB, {LOG_BACKUP_COUNT} backups)")
     _log(f"Redirect URI (Desktop/Web): {REDIRECT_URI}")
     if default:
         _log(f"Default client from .env: ...{_client_id_suffix(default)}")

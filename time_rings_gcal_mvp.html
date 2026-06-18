@@ -16,6 +16,7 @@
     --danger: #ffc0a8;
   }
   * { box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
   body {
     margin: 0;
     background: radial-gradient(circle at center, #12305e 0, var(--bg) 62%);
@@ -23,168 +24,374 @@
     color: var(--text);
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     display: grid;
-    grid-template-columns: minmax(360px, 1fr) 380px;
-    gap: 18px;
-    padding: 18px;
+    grid-template-columns: minmax(0, 1fr) 272px;
+    grid-template-rows: auto 1fr;
+    gap: 10px 14px;
+    padding: 8px 14px 10px;
+    max-height: 100vh;
   }
+  .top-ribbon {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+  }
+  .ribbon-status {
+    font-size: 11px;
+    color: var(--muted);
+    margin-right: auto;
+    padding-left: 4px;
+    max-width: min(50vw, 420px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ribbon-btn {
+    width: auto;
+    padding: 5px 11px;
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 6px;
+  }
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.88);
+    cursor: pointer;
+  }
+  .icon-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .icon-btn svg { display: block; }
   .stage {
-    min-height: calc(100vh - 36px);
+    grid-column: 1;
+    grid-row: 2;
+    min-height: 0;
     display: flex;
     align-items: center;
     justify-content: center;
     position: relative;
   }
+  .ring-cluster {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+  }
+  .dock-slot {
+    width: 600px;
+    max-width: 100%;
+    height: 68px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    margin-bottom: 8px;
+  }
+  .selected-dock {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.52);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .selected-dock:not(.visible) {
+    visibility: hidden;
+    pointer-events: none;
+    border-color: transparent;
+    background: transparent;
+  }
+  .selected-dock .selected-card {
+    font-size: 14px;
+    line-height: 1.4;
+    margin: 0 0 6px;
+  }
+  .selected-dock .selected-card strong { font-size: 16px; font-weight: 600; }
+  .selected-dock .pillbar { margin-top: 0; }
+  .selected-dock .pillbar button {
+    padding: 5px 8px;
+    font-size: 11px;
+    border-radius: 5px;
+  }
+  .ring-row {
+    display: flex;
+    justify-content: center;
+    width: min(56vh, 560px);
+    max-width: 100%;
+    margin: 0 auto;
+  }
+  .canvas-wrap {
+    width: min(56vh, 560px);
+    height: min(56vh, 560px);
+    max-width: 100%;
+  }
   canvas {
     cursor: pointer;
-    width: min(80vw, 600px);
-    max-width: 100%;
+    width: 100%;
     height: auto;
+    aspect-ratio: 1;
     touch-action: manipulation;
+    display: block;
   }
-  .hint {
-    position: absolute;
-    bottom: 12px;
-    opacity: 0.55;
-    font-size: 12px;
-    text-align: center;
-  }
+  .hint { display: none; }
   aside {
-    background: var(--panel);
+    grid-column: 2;
+    grid-row: 2;
+    background: rgba(7, 18, 36, 0.55);
     border: 1px solid var(--faint);
-    border-radius: 22px;
-    padding: 16px;
-    backdrop-filter: blur(10px);
-    box-shadow: 0 18px 60px rgba(0,0,0,0.28);
-    max-height: calc(100vh - 36px);
-    overflow: auto;
+    border-radius: 8px;
+    padding: 0;
+    max-height: calc(100vh - 56px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
   }
+  .side-tabs {
+    display: flex;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--faint);
+  }
+  .side-tab {
+    flex: 1;
+    width: auto;
+    padding: 10px 8px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    cursor: pointer;
+  }
+  .side-tab.active {
+    color: var(--accent);
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+  .side-body {
+    flex: 1;
+    overflow: auto;
+    padding: 12px;
+    min-height: 120px;
+  }
+  .side-pane[hidden] { display: none !important; }
+  .side-empty {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.28);
+    padding: 8px 2px;
+  }
+  .minimal-list { display: flex; flex-direction: column; gap: 2px; }
+  .minimal-row {
+    width: 100%;
+    text-align: left;
+    padding: 6px 4px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text);
+    font-size: 11px;
+    line-height: 1.35;
+    cursor: pointer;
+  }
+  .minimal-row:hover { background: rgba(255, 255, 255, 0.05); }
+  .minimal-row.active { background: rgba(158, 215, 195, 0.1); }
+  .minimal-row.ring-focus { background: rgba(158, 215, 195, 0.08); }
+  .minimal-row.dimmed { opacity: 0.42; }
+  .upcoming-ring-tag {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 8px 2px;
+    min-height: 14px;
+  }
+  .minimal-row .mr-time { display: block; font-size: 9px; color: var(--muted); }
   h1 { font-size: 20px; margin: 0 0 4px; }
-  h2 { font-size: 14px; margin: 20px 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  h2 { font-size: 12px; margin: 0 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
   p { color: var(--muted); line-height: 1.4; font-size: 13px; }
-  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 5px; }
+  label { display: block; font-size: 11px; color: var(--muted); margin: 8px 0 4px; }
   input, select, textarea, button {
     width: 100%;
-    border-radius: 12px;
-    border: 1px solid rgba(255,255,255,0.16);
-    background: rgba(255,255,255,0.08);
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.06);
     color: white;
-    padding: 10px 11px;
+    padding: 8px 9px;
     font: inherit;
+    font-size: 13px;
   }
   input::placeholder { color: rgba(255,255,255,0.34); }
   input[type="datetime-local"] { color-scheme: dark; }
   button {
     cursor: pointer;
-    background: rgba(158,215,195,0.18);
-    border-color: rgba(158,215,195,0.36);
-    font-weight: 650;
+    background: rgba(158,215,195,0.14);
+    border-color: rgba(158,215,195,0.28);
+    font-weight: 600;
   }
-  button.secondary { background: rgba(255,255,255,0.08); }
-  button.danger { background: rgba(255,192,168,0.14); border-color: rgba(255,192,168,0.36); }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .stack { display: grid; gap: 8px; }
-  .status {
-    margin: 12px 0;
-    padding: 10px;
-    border-radius: 14px;
-    background: var(--panel2);
-    color: var(--muted);
-    font-size: 12px;
-  }
-  .event-list { display: grid; gap: 8px; }
-  .event-card {
-    padding: 10px;
-    border-radius: 14px;
-    background: rgba(255,255,255,0.075);
-    border: 1px solid transparent;
-  }
-  .event-card.active { border-color: rgba(158,215,195,0.75); background: rgba(158,215,195,0.11); }
-  .event-card strong { display: block; font-size: 13px; }
-  .event-card span { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; }
-  .pillbar { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-  .pillbar button { width: auto; padding: 7px 9px; font-size: 12px; }
-  .tiny { font-size: 12px; color: var(--muted); }
+  button.secondary { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.12); }
+  button.danger { background: rgba(255,192,168,0.1); border-color: rgba(255,192,168,0.28); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .stack { display: grid; gap: 6px; }
+  .pillbar { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
+  .pillbar button { width: auto; padding: 5px 8px; font-size: 11px; }
+  .tiny { font-size: 11px; color: var(--muted); }
   .config {
-    border: 1px dashed rgba(255,255,255,0.22);
-    padding: 12px;
-    border-radius: 16px;
+    border: 1px solid rgba(255,255,255,0.12);
+    padding: 10px;
+    border-radius: 8px;
+    margin-top: 4px;
+  }
+  .settings-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(4, 10, 22, 0.62);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .settings-backdrop[hidden] { display: none !important; }
+  .settings-panel {
+    width: min(100%, 360px);
+    max-height: min(90vh, 520px);
+    overflow: auto;
+    background: var(--panel);
+    border: 1px solid var(--faint);
+    border-radius: 18px;
+    padding: 14px 16px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.45);
+  }
+  .settings-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .settings-header h2 {
+    margin: 0;
+    font-size: 14px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .08em;
+  }
+  .settings-header button {
+    width: auto;
+    padding: 5px 10px;
+    font-size: 11px;
   }
   #createForm.ring-highlight {
-    outline: 2px solid rgba(158,215,195,0.75);
-    border-radius: 12px;
-    background: rgba(158,215,195,0.07);
+    outline: 1px solid rgba(158,215,195,0.45);
+    border-radius: 6px;
+    padding: 8px;
+    margin: -8px;
   }
-  @media (max-width: 900px) {
-    body { grid-template-columns: 1fr; padding: 10px; }
-    .stage { min-height: 58vh; position: sticky; top: 0; z-index: 1; background: linear-gradient(#0b1e3b 70%, rgba(11,30,59,0.0)); border-radius: 0 0 24px 24px; }
-    aside { max-height: none; }
-    canvas { width: min(96vw, 620px); }
+  @media (max-width: 960px) {
+    body { grid-template-columns: 1fr; grid-template-rows: auto auto auto; }
+    .stage { grid-column: 1; grid-row: 2; }
+    aside { grid-column: 1; grid-row: 3; max-height: none; }
+    .ring-row { width: 100%; }
+    .canvas-wrap { width: min(100vw - 32px, 600px); }
+    .dock-slot { width: 100%; }
   }
 </style>
 </head>
 <body>
+  <header class="top-ribbon">
+    <span id="status" class="ribbon-status">Not connected.</span>
+    <button id="refreshBtn" class="icon-btn" type="button" title="Refresh" disabled aria-label="Refresh">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+    </button>
+    <button id="authorizeBtn" class="ribbon-btn" type="button">Sign in</button>
+    <button id="signOutBtn" class="ribbon-btn secondary" type="button" disabled>Sign out</button>
+    <button id="settingsBtn" class="icon-btn" type="button" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06-.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </header>
+
   <main class="stage">
-    <canvas id="clock" width="600" height="600"></canvas>
-    <div class="hint">Hover/tap rings • Click event markers • Use panel to create or move events</div>
+    <div class="ring-cluster">
+      <div class="dock-slot">
+        <div id="selectedDock" class="selected-dock">
+          <div id="selectedPanel" class="selected-card"></div>
+          <div class="pillbar">
+            <button id="minus15" class="secondary" disabled>-15 min</button>
+            <button id="plus15" class="secondary" disabled>+15 min</button>
+            <button id="plusDay" class="secondary" disabled>+1 day</button>
+            <button id="deleteBtn" class="danger" disabled>Delete</button>
+          </div>
+        </div>
+      </div>
+      <div class="ring-row">
+        <div class="canvas-wrap">
+          <canvas id="clock" width="600" height="600"></canvas>
+        </div>
+      </div>
+      <div class="hint">Click a ring to activate · Click again to add · Double-click to time-travel · Upcoming tab follows the active ring</div>
+    </div>
   </main>
 
   <aside>
-    <h1>Time Rings Calendar MVP</h1>
-    <p>Sign in with Google, load your upcoming events, add events, and nudge selected events.</p>
-
-    <section class="config">
-      <label for="clientId">Google OAuth Client ID</label>
-      <input id="clientId" placeholder="123...apps.googleusercontent.com" />
-      <p class="tiny">In Google Cloud, add this local origin: <code id="originText"></code></p>
-      <div class="row">
-        <button id="saveClientBtn" class="secondary">Save client ID</button>
-        <button id="clearClientBtn" class="secondary">Clear</button>
-      </div>
-    </section>
-
-    <div class="status" id="status">Not connected. Add a Client ID, then sign in.</div>
-
-    <div class="row">
-      <button id="authorizeBtn">Sign in / authorize</button>
-      <button id="signOutBtn" class="secondary" disabled>Sign out</button>
+    <div class="side-tabs" role="tablist">
+      <button type="button" class="side-tab" id="tabUpcoming" role="tab" aria-selected="false">Upcoming</button>
+      <button type="button" class="side-tab" id="tabEdit" role="tab" aria-selected="false">Add / Edit</button>
     </div>
-    <div class="row">
-      <button id="refreshBtn" class="secondary" disabled>Refresh events</button>
-    </div>
-
-    <h2>Add event</h2>
-    <form id="createForm" class="stack">
-      <input id="title" placeholder="Event title" required />
-      <div class="row">
-        <div>
-          <label for="start">Start</label>
-          <input id="start" type="datetime-local" required />
-        </div>
-        <div>
-          <label for="duration">Minutes</label>
-          <input id="duration" type="number" min="5" step="5" value="30" required />
-        </div>
+    <div class="side-body">
+      <div id="paneUpcoming" class="side-pane" role="tabpanel" hidden>
+        <div id="upcomingRingTag" class="upcoming-ring-tag">&nbsp;</div>
+        <div id="upcomingList" class="minimal-list"></div>
       </div>
-      <textarea id="notes" placeholder="Notes (optional)" rows="2" style="resize:vertical"></textarea>
-      <div class="row">
-        <button id="createBtn" disabled>Create / Edit</button>
-        <button id="cancelBtn" type="button" class="secondary">Cancel</button>
+      <div id="paneEdit" class="side-pane" role="tabpanel" hidden>
+        <form id="createForm" class="stack">
+          <input id="title" placeholder="Event title" required />
+          <div class="row">
+            <div>
+              <label for="start">Start</label>
+              <input id="start" type="datetime-local" required />
+            </div>
+            <div>
+              <label for="duration">Minutes</label>
+              <input id="duration" type="number" min="5" step="5" value="30" required />
+            </div>
+          </div>
+          <textarea id="notes" placeholder="Notes (optional)" rows="2" style="resize:vertical"></textarea>
+          <div class="row">
+            <button id="createBtn" type="submit" disabled>Create / Edit</button>
+            <button id="cancelBtn" type="button" class="secondary">Cancel</button>
+          </div>
+        </form>
       </div>
-    </form>
-
-    <h2>Selected event</h2>
-    <div id="selectedPanel" class="status">Click an event marker or list item.</div>
-    <div class="pillbar">
-      <button id="minus15" class="secondary" disabled>-15 min</button>
-      <button id="plus15" class="secondary" disabled>+15 min</button>
-      <button id="plusDay" class="secondary" disabled>+1 day</button>
-      <button id="deleteBtn" class="danger" disabled>Delete</button>
+      <p id="sideEmpty" class="side-empty">Choose a tab when you need it.</p>
     </div>
-
-    <h2>Upcoming</h2>
-    <div id="eventList" class="event-list"></div>
   </aside>
+
+  <div id="settingsBackdrop" class="settings-backdrop" hidden aria-hidden="true">
+      <div class="settings-panel" role="dialog" aria-labelledby="settingsTitle" aria-modal="true">
+        <div class="settings-header">
+          <h2 id="settingsTitle">Google OAuth</h2>
+          <button id="settingsCloseBtn" class="secondary" type="button">Close</button>
+        </div>
+        <section class="config">
+          <label for="clientId">Client ID</label>
+          <input id="clientId" placeholder="123...apps.googleusercontent.com" />
+          <p class="tiny">Authorized JavaScript origin: <code id="originText"></code></p>
+          <div class="row">
+            <button id="saveClientBtn" class="secondary" type="button">Save</button>
+            <button id="clearClientBtn" class="secondary" type="button">Clear</button>
+          </div>
+        </section>
+      </div>
+    </div>
 
 <script>
 /*
@@ -208,6 +415,7 @@ let accessToken = null;
 let selectedEvent = null;
 let editingEvent = null;
 let hoveredRing = null;
+let activeRingIndex = null;
 let events = [];
 let dragging = null;       // { type:'start'|'end'|'prep', ev, mx, my }
 let dragMoved = false;
@@ -238,6 +446,17 @@ $('originText').textContent = window.location.origin;
 $('clientId').value = localStorage.getItem('gcal_client_id') || '';
 
 function setStatus(msg){ $('status').textContent = msg; }
+
+function openSettings(){
+  const el = $('settingsBackdrop');
+  el.hidden = false;
+  el.setAttribute('aria-hidden', 'false');
+}
+function closeSettings(){
+  const el = $('settingsBackdrop');
+  el.hidden = true;
+  el.setAttribute('aria-hidden', 'true');
+}
 function pad(n){ return String(n).padStart(2,'0'); }
 function toLocalDatetimeValue(d){
   return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -260,6 +479,20 @@ function ringForEvent(date){
   if (date >= ws && date < we) return 'Week';
   if (date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()) return 'Month';
   return 'Year';
+}
+
+/** Time until start, scaled by which ring the event sits on. */
+function formatUntilStart(startDate, ringName){
+  const now = getNow();
+  const ms = startDate - now;
+  if (ms <= 0) return 'now';
+  const ring = ringName || ringForEvent(startDate);
+  if (ring === 'Hour') return `${Math.max(1, Math.round(ms / 60000))}m`;
+  if (ring === 'Day') return `${(ms / 3600000).toFixed(1)}h`;
+  if (ring === 'Week') return `${(ms / 86400000).toFixed(1)}d`;
+  if (ring === 'Month') return `${Math.round(ms / 86400000)}d`;
+  const monthMs = 30.4375 * 86400000;
+  return `${(ms / monthMs).toFixed(1)}mo`;
 }
 function progressForRing(date, ringName){
   const now = date;
@@ -373,6 +606,124 @@ function canvasMousePos(e) {
   };
 }
 
+let activeSideTab = null;
+
+function syncSideTabUi(){
+  $('tabUpcoming').classList.toggle('active', activeSideTab === 'upcoming');
+  $('tabEdit').classList.toggle('active', activeSideTab === 'edit');
+  $('tabUpcoming').setAttribute('aria-selected', String(activeSideTab === 'upcoming'));
+  $('tabEdit').setAttribute('aria-selected', String(activeSideTab === 'edit'));
+  $('paneUpcoming').hidden = activeSideTab !== 'upcoming';
+  $('paneEdit').hidden = activeSideTab !== 'edit';
+  $('sideEmpty').hidden = activeSideTab !== null;
+}
+
+let lastUpcomingFocusKey = null;
+
+function focusRingIndexForList(){
+  if (hoveredRing !== null) return hoveredRing;
+  return activeRingIndex;
+}
+
+function eventOnActiveRing(ev){
+  if (activeRingIndex === null) return false;
+  return ringForEvent(getEventStart(ev)) === rings[activeRingIndex].name;
+}
+
+function deactivateActiveRing(){
+  activeRingIndex = null;
+  lastUpcomingFocusKey = null;
+  syncUpcomingFromRingFocus(true);
+  draw();
+}
+
+function isCenterOrOutsideRingClick(mx, my){
+  const dx = mx - cx, dy = my - cy;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  const hour = rings.find(r => r.name === 'Hour') || rings[rings.length - 1];
+  const year = rings[0];
+  const inner = hour.r - hour.w / 2;
+  const outer = year.r + year.w / 2;
+  return dist < inner || dist > outer;
+}
+
+function activateRing(ringIdx){
+  activeRingIndex = ringIdx;
+  lastUpcomingFocusKey = null;
+  setSideTab('upcoming', true);
+  syncUpcomingFromRingFocus(true);
+  draw();
+}
+
+function syncUpcomingFromRingFocus(force=false){
+  if (activeSideTab !== 'upcoming') return;
+  const idx = focusRingIndexForList();
+  const key = idx === null ? 'none' : String(idx);
+  if (!force && key === lastUpcomingFocusKey) return;
+  lastUpcomingFocusKey = key;
+  renderUpcomingTab();
+}
+
+function setSideTab(tab, forceOpen=false){
+  if (forceOpen) activeSideTab = tab;
+  else activeSideTab = activeSideTab === tab ? null : tab;
+  syncSideTabUi();
+  if (activeSideTab === 'upcoming') renderUpcomingTab();
+}
+
+function renderUpcomingTab(){
+  const list = $('upcomingList');
+  const tag = $('upcomingRingTag');
+  const focusIdx = focusRingIndexForList();
+  const focusName = focusIdx !== null ? rings[focusIdx].name : null;
+  tag.textContent = focusName ? `${focusName} ring` : '\u00a0';
+  tag.style.visibility = focusName ? 'visible' : 'hidden';
+
+  list.innerHTML = '';
+  const sorted = [...events].sort((a, b) => getEventStart(a) - getEventStart(b));
+  if (!sorted.length) {
+    list.innerHTML = '<p class="side-empty">No upcoming events.</p>';
+    return;
+  }
+  let ordered = sorted;
+  if (focusName) {
+    const onRing = sorted.filter(e => ringForEvent(getEventStart(e)) === focusName);
+    const offRing = sorted.filter(e => ringForEvent(getEventStart(e)) !== focusName);
+    ordered = [...onRing, ...offRing];
+  }
+  const canPick = activeRingIndex !== null;
+  ordered.forEach(ev => {
+    const start = getEventStart(ev);
+    const onFocus = focusName && ringForEvent(start) === focusName;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    let cls = 'minimal-row';
+    if (selectedEvent?.id === ev.id) cls += ' active';
+    if (onFocus) cls += ' ring-focus';
+    if (focusName && !onFocus) cls += ' dimmed';
+    btn.className = cls;
+    const timeShort = fmtDate(start).replace(/^[^,]+,?\s*/, '');
+    btn.innerHTML = `<span class="mr-time">${timeShort} · ${ringForEvent(start)}</span>${ev.summary || '(untitled)'}`;
+    btn.onclick = () => {
+      if (!canPick || !eventOnActiveRing(ev)) return;
+      selectedEvent = ev;
+      updateSelectedPanel();
+      renderUpcomingTab();
+      draw();
+    };
+    list.appendChild(btn);
+  });
+  requestAnimationFrame(() => {
+    const first = list.querySelector('.minimal-row.ring-focus');
+    if (first) first.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  });
+}
+
+function renderEventList(){
+  lastUpcomingFocusKey = null;
+  syncUpcomingFromRingFocus(true);
+}
+
 function openForm(ev, prefilledStart) {
   editingEvent = ev;
   if (ev) {
@@ -389,8 +740,8 @@ function openForm(ev, prefilledStart) {
     if (prefilledStart) $('start').value = toLocalDatetimeValue(prefilledStart);
   }
   $('createForm').classList.add('ring-highlight');
+  setSideTab('edit', true);
   $('title').focus();
-  $('createForm').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 function cancelForm() {
@@ -417,6 +768,8 @@ async function loadAuthConfigFromServer(){
       $('clientId').value = fromEnv;
       localStorage.setItem('gcal_client_id', fromEnv);
     }
+    if(fromEnv) closeSettings();
+    else if(!field) openSettings();
     return true;
   } catch (_) {
     return false;
@@ -473,14 +826,15 @@ async function restoreSession(silent=true){
     }
   } catch (_) {}
   setConnectedUi(false);
-  if(!silent) setStatus('Not connected. Add a Client ID, then sign in.');
+  if(!silent) setStatus('Not connected. Open Settings for Client ID, then sign in.');
   return false;
 }
 
 function startOAuthFlow(forceConsent){
   const clientId = $('clientId').value.trim();
   if(!clientId){
-    setStatus('Paste Client ID and Save, or add Google_Client_Id_desktop to .env and reload.');
+    setStatus('Open Settings, paste Client ID and Save — or add Google_Client_Id_desktop to .env and reload.');
+    openSettings();
     return;
   }
   setStatus('Opening Google sign-in… (watch the auth server terminal for logs)');
@@ -627,20 +981,6 @@ async function deleteSelected(){
   } catch (err) { setStatus('Delete failed: ' + err.message); }
 }
 
-function renderEventList(){
-  const list = $('eventList');
-  list.innerHTML = '';
-  if(!events.length){ list.innerHTML = '<p class="tiny">No upcoming events loaded yet.</p>'; return; }
-  events.slice(0, 30).forEach(ev => {
-    const start = getEventStart(ev);
-    const div = document.createElement('div');
-    div.className = 'event-card' + (selectedEvent?.id === ev.id ? ' active' : '');
-    div.innerHTML = `<strong>${ev.summary || '(untitled)'}</strong><span>${fmtDate(start)} • ${ringForEvent(start)}</span>`;
-    div.onclick = () => { selectedEvent = ev; renderEventList(); updateSelectedPanel(); openForm(ev); draw(); };
-    list.appendChild(div);
-  });
-}
-
 async function moveEvent(ev, minutes) {
   const start = new Date(ev.gEvent.start.dateTime);
   const end = new Date(ev.gEvent.end.dateTime);
@@ -663,19 +1003,30 @@ async function moveEvent(ev, minutes) {
     }
   );
 
-  await loadEvents(); // refresh UI
+  await loadEvents();
 }
 
 function updateSelectedPanel(){
   const has = !!selectedEvent;
+  const dock = $('selectedDock');
   $('minus15').disabled = !has;
   $('plus15').disabled = !has;
   $('plusDay').disabled = !has;
   $('deleteBtn').disabled = !has;
-  if(!has){ $('selectedPanel').textContent = 'Click an event marker or list item.'; renderEventList(); return; }
-  const start = getEventStart(selectedEvent); const end = getEventEnd(selectedEvent);
-  $('selectedPanel').innerHTML = `<strong>${selectedEvent.summary || '(untitled)'}</strong><br>${fmtDate(start)} – ${end.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})}<br><span class="tiny">Ring: ${ringForEvent(start)}</span>`;
-  renderEventList();
+  if(!has){
+    dock.classList.remove('visible');
+    $('selectedPanel').innerHTML = '';
+    syncUpcomingFromRingFocus();
+    return;
+  }
+  dock.classList.add('visible');
+  const start = getEventStart(selectedEvent);
+  const end = getEventEnd(selectedEvent);
+  $('selectedPanel').innerHTML =
+    `<strong>${selectedEvent.summary || '(untitled)'}</strong><br>` +
+    `${fmtDate(start)} – ${end.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})}` +
+    `<br><span class="tiny">Ring: ${ringForEvent(start)}</span>`;
+  syncUpcomingFromRingFocus();
 }
 
 function arc(radius, thickness, a0, a1, color, glow=false){
@@ -826,20 +1177,6 @@ function drawTickMarks(ringIdx) {
   ctx.restore();
 }
 
-function drawRingEvents(ringName){
-  const list = events.filter(e => ringForEvent(getEventStart(e)) === ringName).slice(0, 6);
-  ctx.font='14px system-ui'; ctx.textAlign='center'; ctx.fillStyle='rgba(255,255,255,0.72)';
-  list.forEach((ev,i)=>ctx.fillText(`${fmtDate(getEventStart(ev)).replace(/^[^,]+,? /,'')} — ${ev.summary || '(untitled)'}`, cx, cy+62+i*18));
-}
-function drawEventPanel(){
-  if(!selectedEvent) return;
-  ctx.fillStyle='rgba(0,0,0,0.55)'; ctx.fillRect(cx-190, cy-138, 380, 78);
-  ctx.textAlign='center'; ctx.fillStyle='white'; ctx.font='18px system-ui';
-  const title = (selectedEvent.summary || '(untitled)').slice(0, 36);
-  ctx.fillText(title, cx, cy-105);
-  ctx.font='14px system-ui'; ctx.fillStyle='rgba(255,255,255,0.75)';
-  ctx.fillText(fmtDate(getEventStart(selectedEvent)), cx, cy-83);
-}
 function draw(){
   ctx.clearRect(0,0,canvas.width,canvas.height); drawBackground();
   const now = getNow();
@@ -848,12 +1185,15 @@ function draw(){
   const weekP  = (((now.getDay()+6)%7)+now.getHours()/24+now.getMinutes()/1440) / 7;
   const dayP   = (now.getHours()+now.getMinutes()/60) / 24;
   const hourP  = now.getMinutes() / 60;
-  [yearP,monthP,weekP,dayP,hourP].forEach((p,i) =>
-    polarArc(rings[i].r, rings[i].w, p, hoveredRing===i ? rings[i].active : idleRingColor, hoveredRing===i)
-  );
+  [yearP,monthP,weekP,dayP,hourP].forEach((p,i) => {
+    const lit = activeRingIndex === i;
+    const hover = hoveredRing === i && !lit;
+    const color = lit ? rings[i].active : (hover ? 'rgba(255,255,255,0.22)' : idleRingColor);
+    polarArc(rings[i].r, rings[i].w, p, color, lit);
+  });
 
-  // Tick marks — hovered ring or drag target ring
-  if (hoveredRing !== null) drawTickMarks(hoveredRing);
+  if (activeRingIndex !== null) drawTickMarks(activeRingIndex);
+  else if (hoveredRing !== null) drawTickMarks(hoveredRing);
   if (dragging && dragTargetRing) {
     const idx = rings.findIndex(r => r.name === dragTargetRing.name);
     if (idx >= 0 && idx !== hoveredRing) drawTickMarks(idx);
@@ -888,13 +1228,6 @@ function draw(){
     ctx.textBaseline = 'alphabetic';
     canvas._resetBtn = { x: bx, y: by, w: bw, h: bh };
   }
-
-  if (hoveredRing !== null && !dragging) {
-    ctx.fillStyle = 'white'; ctx.font = '16px system-ui'; ctx.textAlign = 'center';
-    ctx.fillText(rings[hoveredRing].name.toUpperCase(), cx, cy-36);
-    drawRingEvents(rings[hoveredRing].name);
-  }
-  drawEventPanel();
 }
 
 async function createCalendarEvent({ summary, start, end }) {
@@ -932,6 +1265,10 @@ canvas.addEventListener('mousedown', e => {
   const { mx, my } = canvasMousePos(e);
   const hit = hitTestMarkers(mx, my);
   if (hit) {
+    if (!eventOnActiveRing(hit.ev)) {
+      mouseDownPos = { mx, my };
+      return;
+    }
     dragging = { type: hit.type, ev: hit.ev, mx, my };
     dragMoved = false; livePreview = null;
     e.preventDefault();
@@ -977,11 +1314,15 @@ canvas.addEventListener('mousemove', e => {
   hoveredRing = null;
   rings.forEach((ring, i) => { if (dist > ring.r - ring.w/2 && dist < ring.r + ring.w/2) hoveredRing = i; });
   draw();
+  syncUpcomingFromRingFocus();
 });
 
 canvas.addEventListener('mouseleave', () => {
   hoveredRing = null; dragTargetRing = null;
-  if (!dragging) draw();
+  if (!dragging) {
+    draw();
+    syncUpcomingFromRingFocus();
+  }
 });
 
 canvas.addEventListener('mouseup', async e => {
@@ -1041,11 +1382,16 @@ canvas.addEventListener('mouseup', async e => {
       resetViewDate(); return;
     }
     if (ringClickPrep) {
+      const ringIdx = rings.findIndex(r => r.name === ringClickPrep.ringName);
       const now = Date.now();
       const isDouble = lastRingClick &&
         lastRingClick.ringName === ringClickPrep.ringName &&
         now - lastRingClick.time < 350;
-      if (isDouble) {
+
+      if (activeRingIndex !== ringIdx) {
+        activateRing(ringIdx);
+        lastRingClick = { ringName: ringClickPrep.ringName, time: now };
+      } else if (isDouble) {
         lastRingClick = null;
         setViewDate(ringClickPrep.ringName, ringClickPrep.start);
       } else {
@@ -1062,10 +1408,25 @@ canvas.addEventListener('mouseup', async e => {
   draw();
 });
 
+$('settingsBtn').onclick = () => openSettings();
+$('settingsCloseBtn').onclick = () => closeSettings();
+$('tabUpcoming').onclick = () => {
+  setSideTab('upcoming');
+  if (activeSideTab === 'upcoming') syncUpcomingFromRingFocus(true);
+};
+$('tabEdit').onclick = () => setSideTab('edit');
+syncSideTabUi();
+$('settingsBackdrop').onclick = e => {
+  if(e.target === $('settingsBackdrop')) closeSettings();
+};
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape' && !$('settingsBackdrop').hidden) closeSettings();
+});
 $('saveClientBtn').onclick = async () => {
   localStorage.setItem('gcal_client_id', $('clientId').value.trim());
   await syncClientIdToAuthServer();
   setStatus('Client ID saved. Sign in to connect (or reload if already authorized).');
+  closeSettings();
 };
 $('clearClientBtn').onclick = async () => {
   localStorage.removeItem('gcal_client_id');
