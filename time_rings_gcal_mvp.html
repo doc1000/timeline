@@ -27,7 +27,7 @@
     grid-template-columns: minmax(0, 1fr) 272px;
     grid-template-rows: auto 1fr;
     gap: 10px 14px;
-    padding: 8px 14px 10px;
+    padding: 6px 12px 6px;
     max-height: 100vh;
   }
   .top-ribbon {
@@ -89,77 +89,121 @@
     height: 100%;
     max-height: 100%;
     min-height: 0;
-    gap: 6px;
-    justify-content: center;
+    gap: 4px;
+    justify-content: flex-start;
   }
-  .dock-slot {
-    width: min(100%, 560px);
-    max-width: 100%;
-    height: 68px;
-    flex: 0 0 68px;
+  .ring-stage {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    max-width: min(100%, 820px);
     display: flex;
-    align-items: flex-end;
+    flex-direction: row;
+    align-items: center;
     justify-content: center;
-    margin-bottom: 0;
+    gap: 10px;
+    overflow: hidden;
   }
   .selected-dock {
-    width: 100%;
-    padding: 10px 12px;
+    flex: 0 0 132px;
+    width: 132px;
+    max-height: 100%;
+    padding: 10px 10px;
     border-radius: 8px;
     background: rgba(0, 0, 0, 0.52);
     border: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    overflow: auto;
+    align-self: stretch;
   }
   .selected-dock:not(.visible) {
     visibility: hidden;
     pointer-events: none;
     border-color: transparent;
     background: transparent;
+    flex: 0 0 0;
+    width: 0;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
   }
   .selected-dock .selected-card {
-    font-size: 14px;
-    line-height: 1.4;
-    margin: 0 0 6px;
+    font-size: 12px;
+    line-height: 1.35;
+    margin: 0 0 8px;
   }
-  .selected-dock .selected-card strong { font-size: 16px; font-weight: 600; }
-  .selected-dock .pillbar { margin-top: 0; }
+  .selected-dock .selected-card strong { font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px; }
+  .selected-dock .pillbar {
+    margin-top: 0;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
   .selected-dock .pillbar button {
-    padding: 5px 8px;
-    font-size: 11px;
+    width: 100%;
+    padding: 5px 6px;
+    font-size: 10px;
     border-radius: 5px;
   }
   .ring-row {
     flex: 1 1 0;
     min-height: 0;
+    min-width: 0;
     display: flex;
     justify-content: center;
     align-items: center;
     width: 100%;
-    max-width: 560px;
     margin: 0 auto;
   }
   .canvas-wrap {
-    height: 100%;
-    width: auto;
+    width: var(--ring-size, 420px);
+    height: var(--ring-size, 420px);
     max-width: 100%;
-    aspect-ratio: 1;
+    max-height: 100%;
+    flex-shrink: 1;
   }
   canvas {
     cursor: pointer;
     width: 100%;
-    height: auto;
-    aspect-ratio: 1;
+    height: 100%;
     touch-action: manipulation;
     display: block;
   }
+  .ring-zoom {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.45;
+  }
+  .ring-zoom:hover { opacity: 0.72; }
+  .zoom-btn {
+    width: 26px;
+    height: 22px;
+    padding: 0;
+    font-size: 15px;
+    line-height: 1;
+    font-weight: 500;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    color: rgba(255, 255, 255, 0.82);
+    cursor: pointer;
+  }
+  .zoom-btn:disabled { opacity: 0.25; cursor: not-allowed; }
   .hint {
     flex: 0 0 auto;
     margin: 0;
-    padding: 0 12px 2px;
+    margin-top: auto;
+    padding: 2px 8px 0;
     opacity: 0.5;
-    font-size: 11px;
-    line-height: 1.35;
+    font-size: 10px;
+    line-height: 1.25;
     text-align: center;
-    max-width: min(560px, 100%);
+    max-width: min(820px, 100%);
   }
   aside {
     grid-column: 2;
@@ -322,7 +366,8 @@
     .stage { grid-column: 1; grid-row: 2; }
     aside { grid-column: 1; grid-row: 3; max-height: none; }
     .ring-row { width: 100%; }
-    .canvas-wrap { width: min(100vw - 32px, 600px); }
+    .canvas-wrap { width: var(--ring-size, 320px); height: var(--ring-size, 320px); }
+    .selected-dock.visible { flex: 0 0 120px; width: 120px; }
     .dock-slot { width: 100%; }
   }
 </style>
@@ -342,7 +387,12 @@
 
   <main class="stage">
     <div class="ring-cluster">
-      <div class="dock-slot">
+      <div class="ring-stage">
+        <div class="ring-row">
+          <div class="canvas-wrap">
+            <canvas id="clock" width="600" height="600"></canvas>
+          </div>
+        </div>
         <div id="selectedDock" class="selected-dock">
           <div id="selectedPanel" class="selected-card"></div>
           <div class="pillbar">
@@ -353,10 +403,9 @@
           </div>
         </div>
       </div>
-      <div class="ring-row">
-        <div class="canvas-wrap">
-          <canvas id="clock" width="600" height="600"></canvas>
-        </div>
+      <div class="ring-zoom" aria-label="Ring size">
+        <button type="button" id="ringZoomOut" class="zoom-btn" title="Smaller rings" aria-label="Smaller rings">−</button>
+        <button type="button" id="ringZoomIn" class="zoom-btn" title="Larger rings" aria-label="Larger rings">+</button>
       </div>
       <div class="hint">Click a ring to activate · Click again to add · Double-click to time-travel · Upcoming tab follows the active ring</div>
     </div>
@@ -462,6 +511,41 @@ const rings = [
 ];
 const idleRingColor = 'rgba(255,255,255,0.12)';
 
+const RING_ZOOM_MIN = 0.88;
+const RING_ZOOM_MAX = 1.38;
+const RING_ZOOM_STEP = 0.06;
+const RING_ZOOM_KEY = 'timeline_ring_zoom';
+let ringZoom = Math.min(RING_ZOOM_MAX, Math.max(RING_ZOOM_MIN, parseFloat(localStorage.getItem(RING_ZOOM_KEY)) || 1.14));
+
+function syncRingZoomUi(){
+  const zIn = $('ringZoomIn');
+  const zOut = $('ringZoomOut');
+  if (!zIn || !zOut) return;
+  zIn.disabled = ringZoom >= RING_ZOOM_MAX - 0.001;
+  zOut.disabled = ringZoom <= RING_ZOOM_MIN + 0.001;
+}
+function layoutRingSize(){
+  const stage = document.querySelector('.ring-stage');
+  const row = document.querySelector('.ring-row');
+  const wrap = document.querySelector('.canvas-wrap');
+  const dock = $('selectedDock');
+  if (!stage || !row || !wrap) return;
+  const dockW = dock?.classList.contains('visible') ? 142 : 0;
+  const gap = 10;
+  const availW = stage.clientWidth - dockW - gap;
+  const availH = stage.clientHeight;
+  const base = Math.min(availW, availH, 640);
+  const size = Math.max(200, Math.floor(base * ringZoom));
+  wrap.style.setProperty('--ring-size', size + 'px');
+  syncRingZoomUi();
+}
+function setRingZoom(next){
+  ringZoom = Math.min(RING_ZOOM_MAX, Math.max(RING_ZOOM_MIN, next));
+  localStorage.setItem(RING_ZOOM_KEY, String(ringZoom));
+  layoutRingSize();
+  draw();
+}
+
 const $ = id => document.getElementById(id);
 $('originText').textContent = window.location.origin;
 $('clientId').value = localStorage.getItem('gcal_client_id') || '';
@@ -483,7 +567,27 @@ function toLocalDatetimeValue(d){
   return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 function fromLocalInput(v){ return new Date(v); }
-function isoLocalish(d){ return d.toISOString(); }
+function gcalLocalDateTime(d){
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return {
+    dateTime: `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`,
+    timeZone: tz
+  };
+}
+function eventHasDateTime(ev){
+  return !!(ev.start?.dateTime && ev.end?.dateTime);
+}
+function eventIsAllDay(ev){
+  return !eventHasDateTime(ev);
+}
+function progressForEventStart(ev, ringName){
+  if (eventIsAllDay(ev)) {
+    const d = getEventStart(ev);
+    if (ringName === 'Day') return 0;
+    return progressForRing(d, ringName);
+  }
+  return progressForRing(getEventStart(ev), ringName);
+}
 function fmtDate(d){ return d.toLocaleString([], { weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }); }
 function daysInMonth(y,m){ return new Date(y,m+1,0).getDate(); }
 function startOfDay(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
@@ -492,6 +596,28 @@ function isSameDay(a,b){ return a.getFullYear()===b.getFullYear() && a.getMonth(
 function getEventStart(ev){ return ev.start?.dateTime ? new Date(ev.start.dateTime) : new Date(ev.start.date + 'T00:00:00'); }
 function getEventEnd(ev){ return ev.end?.dateTime ? new Date(ev.end.dateTime) : new Date(ev.end.date + 'T00:00:00'); }
 function calendarIdOf(ev){ return ev._calendarId || CALENDAR_ID; }
+function eventIsWritable(ev){
+  const role = ev._accessRole;
+  if (role === 'reader' || role === 'freeBusyReader') return false;
+  return true;
+}
+function formatCalendarApiError(err){
+  const msg = String(err?.message || err);
+  if (msg.includes('virtualCalendarManipulation')) {
+    return 'This event is on a read-only Google calendar (Holidays, Birthdays, subscribed feeds, etc.) and cannot be changed here.';
+  }
+  if (/\b403\b/.test(msg)) {
+    return 'Calendar denied the change (read-only or not yours). Pick an event on a calendar you own, or create a new event on Primary.';
+  }
+  return msg.length > 220 ? msg.slice(0, 220) + '…' : msg;
+}
+function assertEventWritable(ev, action='change'){
+  if (!ev) return true;
+  if (eventIsWritable(ev)) return true;
+  const name = ev._calendarSummary || 'that calendar';
+  setStatus(`Cannot ${action}: "${name}" is read-only in Google Calendar.`);
+  return false;
+}
 
 function ringForEvent(date){
   const now = getNow();
@@ -712,7 +838,7 @@ function renderUpcomingTab(){
     const offRing = sorted.filter(e => ringForEvent(getEventStart(e)) !== focusName);
     ordered = [...onRing, ...offRing];
   }
-  const canPick = activeRingIndex !== null;
+  const scaleRing = focusName;
   ordered.forEach(ev => {
     const start = getEventStart(ev);
     const onFocus = focusName && ringForEvent(start) === focusName;
@@ -724,11 +850,13 @@ function renderUpcomingTab(){
     if (focusName && !onFocus) cls += ' dimmed';
     btn.className = cls;
     const timeShort = fmtDate(start).replace(/^[^,]+,?\s*/, '');
-    btn.innerHTML = `<span class="mr-time">${timeShort} · ${ringForEvent(start)}</span>${ev.summary || '(untitled)'}`;
+    const until = scaleRing ? formatUntilStart(start, scaleRing) : null;
+    const untilBit = until ? ` · in ${until}` : '';
+    btn.innerHTML = `<span class="mr-time">${timeShort} · ${ringForEvent(start)}${untilBit}</span>${ev.summary || '(untitled)'}`;
     btn.onclick = () => {
-      if (!canPick || !eventOnActiveRing(ev)) return;
       selectedEvent = ev;
       updateSelectedPanel();
+      openForm(ev);
       renderUpcomingTab();
       draw();
     };
@@ -762,6 +890,11 @@ function openForm(ev, prefilledStart) {
   }
   $('createForm').classList.add('ring-highlight');
   setSideTab('edit', true);
+  const writable = !ev || eventIsWritable(ev);
+  $('createBtn').disabled = !accessToken || (ev && !writable);
+  if (ev && !writable) {
+    setStatus(`View only — "${ev._calendarSummary || 'this calendar'}" cannot be edited in Time Rings.`);
+  }
   $('title').focus();
 }
 
@@ -838,6 +971,13 @@ async function restoreSession(silent=true){
   }
   await syncClientIdToAuthServer();
   try {
+    const statusRes = await fetch(`${AUTH_BASE}/api/status`);
+    if (statusRes.ok) {
+      const st = await statusRes.json();
+      if (st.connected && !st.access_valid) {
+        if (!silent) setStatus('Session stale — sign in again (see docs/gcal_credentials_fix.md).');
+      }
+    }
     const token = await fetchAccessTokenFromStore();
     if(token){
       setConnectedUi(true);
@@ -920,6 +1060,8 @@ async function loadEvents(){
         const data = await api(`/calendars/${encodeURIComponent(cal.id)}/events?` + params);
         (data.items || []).filter(ev => ev.status !== 'cancelled').forEach(ev => {
           ev._calendarId = cal.id;
+          ev._accessRole = cal.accessRole;
+          ev._calendarSummary = cal.summary || cal.id;
           allEvents.push(ev);
         });
       } catch(e) { console.warn(`Skipped calendar ${cal.id}:`, e.message); }
@@ -947,13 +1089,14 @@ async function createEvent(e){
   const prepMins = editingEvent ? getPrepMinutes(editingEvent) : 5;
   const body = {
     summary: title,
-    start: { dateTime: isoLocalish(start) },
-    end: { dateTime: isoLocalish(end) },
+    start: gcalLocalDateTime(start),
+    end: gcalLocalDateTime(end),
     description: setPrepInDescription(notes, prepMins)
   };
   try {
     let saved;
     if (editingEvent) {
+      if (!assertEventWritable(editingEvent, 'save')) return;
       saved = await api(`/calendars/${encodeURIComponent(calendarIdOf(editingEvent))}/events/${encodeURIComponent(editingEvent.id)}`, {
         method: 'PATCH',
         body: JSON.stringify(body)
@@ -970,11 +1113,16 @@ async function createEvent(e){
     await loadEvents();
     selectedEvent = events.find(ev => ev.id === saved.id) || null;
     updateSelectedPanel();
-  } catch (err) { setStatus((editingEvent ? 'Save' : 'Create') + ' failed: ' + err.message); }
+  } catch (err) { setStatus((editingEvent ? 'Save' : 'Create') + ' failed: ' + formatCalendarApiError(err)); }
 }
 
 async function moveSelected(minutes){
   if(!selectedEvent) return;
+  if(!assertEventWritable(selectedEvent, 'move')) return;
+  if(!eventHasDateTime(selectedEvent)){
+    setStatus('This is an all-day event; open Add/Edit to change dates or convert to timed.');
+    return;
+  }
   const start = getEventStart(selectedEvent);
   const end = getEventEnd(selectedEvent);
   start.setMinutes(start.getMinutes()+minutes);
@@ -982,24 +1130,25 @@ async function moveSelected(minutes){
   try {
     const updated = await api(`/calendars/${encodeURIComponent(calendarIdOf(selectedEvent))}/events/${encodeURIComponent(selectedEvent.id)}`, {
       method: 'PATCH',
-      body: JSON.stringify({ start: { dateTime: start.toISOString() }, end: { dateTime: end.toISOString() } })
+      body: JSON.stringify({ start: gcalLocalDateTime(start), end: gcalLocalDateTime(end) })
     });
     selectedEvent = updated;
     await loadEvents();
     selectedEvent = events.find(ev => ev.id === updated.id) || null;
     updateSelectedPanel();
     setStatus('Moved event.');
-  } catch (err) { setStatus('Move failed: ' + err.message); }
+  } catch (err) { setStatus('Move failed: ' + formatCalendarApiError(err)); }
 }
 
 async function deleteSelected(){
   if(!selectedEvent || !confirm(`Delete "${selectedEvent.summary || '(untitled)'}"?`)) return;
+  if(!assertEventWritable(selectedEvent, 'delete')) return;
   try {
     await api(`/calendars/${encodeURIComponent(calendarIdOf(selectedEvent))}/events/${encodeURIComponent(selectedEvent.id)}`, { method: 'DELETE' });
     selectedEvent = null;
     await loadEvents();
     setStatus('Deleted event.');
-  } catch (err) { setStatus('Delete failed: ' + err.message); }
+  } catch (err) { setStatus('Delete failed: ' + formatCalendarApiError(err)); }
 }
 
 async function moveEvent(ev, minutes) {
@@ -1038,16 +1187,20 @@ function updateSelectedPanel(){
     dock.classList.remove('visible');
     $('selectedPanel').innerHTML = '';
     syncUpcomingFromRingFocus();
+    layoutRingSize();
     return;
   }
   dock.classList.add('visible');
   const start = getEventStart(selectedEvent);
   const end = getEventEnd(selectedEvent);
+  const when = eventIsAllDay(selectedEvent)
+    ? `${start.toLocaleDateString([], { weekday:'short', month:'short', day:'numeric' })} · all day`
+    : `${fmtDate(start)} – ${end.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})}`;
   $('selectedPanel').innerHTML =
-    `<strong>${selectedEvent.summary || '(untitled)'}</strong><br>` +
-    `${fmtDate(start)} – ${end.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})}` +
-    `<br><span class="tiny">Ring: ${ringForEvent(start)}</span>`;
+    `<strong>${selectedEvent.summary || '(untitled)'}</strong>` +
+    `${when}<br><span class="tiny">Ring: ${ringForEvent(start)}</span>`;
   syncUpcomingFromRingFocus();
+  layoutRingSize();
 }
 
 function arc(radius, thickness, a0, a1, color, glow=false){
@@ -1070,37 +1223,44 @@ function drawEvents(){
     if (!ring) return;
     const isSel = selectedEvent?.id === ev.id;
     const col   = isSel ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.38)';
+    const allDay = eventIsAllDay(ev);
 
-    // Duration arc
-    const p   = progressForRing(start, ringName);
+    const p   = progressForEventStart(ev, ringName);
     const a0  = -Math.PI/2 + p*2*Math.PI;
-    const ms  = Math.max(0, end - start);
-    const dur = ms > 0 ? Math.min(ms / periodMs(ringName), 0.15) : 0;
-    if (dur > 0.003) arc(ring.r, 7, a0, a0 + dur*2*Math.PI, col);
 
-    // Start circle
+    if (!allDay) {
+      const ms  = Math.max(0, end - start);
+      const dur = ms > 0 ? Math.min(ms / periodMs(ringName), 0.15) : 0;
+      if (dur > 0.003) arc(ring.r, 7, a0, a0 + dur*2*Math.PI, col);
+    }
+
     const sx = cx + Math.cos(a0)*ring.r;
     const sy = cy + Math.sin(a0)*ring.r;
-    ctx.beginPath(); ctx.arc(sx, sy, isSel ? 7 : 5, 0, Math.PI*2);
-    ctx.fillStyle = isSel ? '#ffffff' : 'rgba(255,255,255,0.55)'; ctx.fill();
+    if (allDay) {
+      ctx.beginPath(); ctx.arc(sx, sy, isSel ? 4 : 3, 0, Math.PI*2);
+      ctx.fillStyle = isSel ? '#ffffff' : 'rgba(255,255,255,0.65)'; ctx.fill();
+      ev._endX = null; ev._endY = null;
+      ev._prepX = null; ev._prepY = null;
+    } else {
+      ctx.beginPath(); ctx.arc(sx, sy, isSel ? 7 : 5, 0, Math.PI*2);
+      ctx.fillStyle = isSel ? '#ffffff' : 'rgba(255,255,255,0.55)'; ctx.fill();
+
+      const pEnd = progressForRing(end, ringName);
+      const aEnd = -Math.PI/2 + pEnd*2*Math.PI;
+      const eIn  = ring.r - ring.w/2 - 3;
+      const eOut = ring.r + ring.w/2 + 3;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(aEnd)*eIn,  cy + Math.sin(aEnd)*eIn);
+      ctx.lineTo(cx + Math.cos(aEnd)*eOut, cy + Math.sin(aEnd)*eOut);
+      ctx.strokeStyle = isSel ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = isSel ? 2.5 : 1.5; ctx.lineCap = 'round'; ctx.stroke();
+      ev._endX = cx + Math.cos(aEnd)*ring.r;
+      ev._endY = cy + Math.sin(aEnd)*ring.r;
+    }
     ev._startX = sx; ev._startY = sy;
-    ev._x = sx; ev._y = sy; // backward compat
+    ev._x = sx; ev._y = sy;
 
-    // End marker — short radial line
-    const pEnd = progressForRing(end, ringName);
-    const aEnd = -Math.PI/2 + pEnd*2*Math.PI;
-    const eIn  = ring.r - ring.w/2 - 3;
-    const eOut = ring.r + ring.w/2 + 3;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(aEnd)*eIn,  cy + Math.sin(aEnd)*eIn);
-    ctx.lineTo(cx + Math.cos(aEnd)*eOut, cy + Math.sin(aEnd)*eOut);
-    ctx.strokeStyle = isSel ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.45)';
-    ctx.lineWidth = isSel ? 2.5 : 1.5; ctx.lineCap = 'round'; ctx.stroke();
-    ev._endX = cx + Math.cos(aEnd)*ring.r;
-    ev._endY = cy + Math.sin(aEnd)*ring.r;
-
-    // Prep arrow — Day ring only
-    if (ringName === 'Day') {
+    if (!allDay && ringName === 'Day') {
       const prepMins = getLivePrep(ev);
       const prepStart = new Date(start.getTime() - prepMins * 60000);
       const pPrep  = progressForRing(prepStart, 'Day');
@@ -1371,15 +1531,21 @@ canvas.addEventListener('mouseup', async e => {
       const ev = livePreview.ev;
       try {
         if (livePreview.newStart && livePreview.newEnd) {
+          if (!eventHasDateTime(ev)) {
+            setStatus('Cannot drag all-day events; use Add/Edit instead.');
+          } else if (!assertEventWritable(ev, 'move')) {
+            /* status set */
+          } else {
           await api(`/calendars/${encodeURIComponent(calendarIdOf(ev))}/events/${encodeURIComponent(ev.id)}`, {
             method: 'PATCH',
             body: JSON.stringify({
-              start: { dateTime: livePreview.newStart.toISOString() },
-              end:   { dateTime: livePreview.newEnd.toISOString() },
+              start: gcalLocalDateTime(livePreview.newStart),
+              end:   gcalLocalDateTime(livePreview.newEnd),
               description: setPrepInDescription(getDisplayDescription(ev), getPrepMinutes(ev))
             })
           });
           setStatus('Event moved.');
+          }
         } else if (livePreview.prepMins != null) {
           await api(`/calendars/${encodeURIComponent(calendarIdOf(ev))}/events/${encodeURIComponent(ev.id)}`, {
             method: 'PATCH',
@@ -1388,7 +1554,7 @@ canvas.addEventListener('mouseup', async e => {
           setStatus('Prep time updated.');
         }
         await loadEvents();
-      } catch(err) { setStatus('Drag save failed: ' + err.message); }
+      } catch(err) { setStatus('Drag save failed: ' + formatCalendarApiError(err)); }
     }
     dragging = null; dragMoved = false; livePreview = null; dragTargetRing = null;
     draw(); return;
@@ -1401,6 +1567,11 @@ canvas.addEventListener('mouseup', async e => {
     if (rb && mx >= rb.x && mx <= rb.x + rb.w && my >= rb.y && my <= rb.y + rb.h) {
       mouseDownPos = null; ringClickPrep = null;
       resetViewDate(); return;
+    }
+    if (isCenterOrOutsideRingClick(mx, my) && activeRingIndex !== null) {
+      deactivateActiveRing();
+      mouseDownPos = null; ringClickPrep = null;
+      return;
     }
     if (ringClickPrep) {
       const ringIdx = rings.findIndex(r => r.name === ringClickPrep.ringName);
@@ -1442,6 +1613,7 @@ $('settingsBackdrop').onclick = e => {
 };
 document.addEventListener('keydown', e => {
   if(e.key === 'Escape' && !$('settingsBackdrop').hidden) closeSettings();
+  else if (e.key === 'Escape' && activeRingIndex !== null) deactivateActiveRing();
 });
 $('saveClientBtn').onclick = async () => {
   localStorage.setItem('gcal_client_id', $('clientId').value.trim());
@@ -1464,10 +1636,18 @@ $('minus15').onclick = () => moveSelected(-15);
 $('plus15').onclick = () => moveSelected(15);
 $('plusDay').onclick = () => moveSelected(24*60);
 $('deleteBtn').onclick = deleteSelected;
+$('ringZoomIn').onclick = () => setRingZoom(ringZoom + RING_ZOOM_STEP);
+$('ringZoomOut').onclick = () => setRingZoom(ringZoom - RING_ZOOM_STEP);
 
 const defaultStart = getNow(); defaultStart.setMinutes(Math.ceil(defaultStart.getMinutes()/15)*15,0,0);
 $('start').value = toLocalDatetimeValue(defaultStart);
 setInterval(draw, 1000);
+const ringStageEl = document.querySelector('.ring-stage');
+if (ringStageEl && typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(() => layoutRingSize()).observe(ringStageEl);
+}
+window.addEventListener('resize', layoutRingSize);
+layoutRingSize();
 draw();
 
 (function handleAuthReturn(){
