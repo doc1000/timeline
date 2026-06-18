@@ -20,7 +20,7 @@
   body {
     margin: 0;
     background: radial-gradient(circle at center, #12305e 0, var(--bg) 62%);
-    min-height: 100vh;
+    height: 100%;
     color: var(--text);
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     display: grid;
@@ -74,8 +74,10 @@
     grid-column: 1;
     grid-row: 2;
     min-height: 0;
+    height: 100%;
+    overflow: hidden;
     display: flex;
-    align-items: center;
+    align-items: stretch;
     justify-content: center;
     position: relative;
   }
@@ -84,16 +86,21 @@
     flex-direction: column;
     align-items: center;
     width: 100%;
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+    gap: 6px;
+    justify-content: center;
   }
   .dock-slot {
-    width: 600px;
+    width: min(100%, 560px);
     max-width: 100%;
     height: 68px;
-    flex-shrink: 0;
+    flex: 0 0 68px;
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    margin-bottom: 8px;
+    margin-bottom: 0;
   }
   .selected-dock {
     width: 100%;
@@ -121,16 +128,20 @@
     border-radius: 5px;
   }
   .ring-row {
+    flex: 1 1 0;
+    min-height: 0;
     display: flex;
     justify-content: center;
-    width: min(56vh, 560px);
-    max-width: 100%;
+    align-items: center;
+    width: 100%;
+    max-width: 560px;
     margin: 0 auto;
   }
   .canvas-wrap {
-    width: min(56vh, 560px);
-    height: min(56vh, 560px);
+    height: 100%;
+    width: auto;
     max-width: 100%;
+    aspect-ratio: 1;
   }
   canvas {
     cursor: pointer;
@@ -140,7 +151,16 @@
     touch-action: manipulation;
     display: block;
   }
-  .hint { display: none; }
+  .hint {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0 12px 2px;
+    opacity: 0.5;
+    font-size: 11px;
+    line-height: 1.35;
+    text-align: center;
+    max-width: min(560px, 100%);
+  }
   aside {
     grid-column: 2;
     grid-row: 2;
@@ -148,7 +168,8 @@
     border: 1px solid var(--faint);
     border-radius: 8px;
     padding: 0;
-    max-height: calc(100vh - 56px);
+    min-height: 0;
+    max-height: 100%;
     overflow: hidden;
     display: flex;
     flex-direction: column;
